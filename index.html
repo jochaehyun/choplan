@@ -97,7 +97,7 @@
 
     const REQUIRED_ANSWERS = [0, 5, 3, 0];
 
-    function QuokkaSecurityGate({ onUnlock }) {
+    function QuokkaSecurityGate({ onUnlock, isNightMode }) {
       const dailyQuestions = useMemo(() => buildDailyQuizSet(), []);
       const [step, setStep] = useState(0);
       const [passwordInput, setPasswordInput] = useState('');
@@ -151,9 +151,30 @@
       const currentChoice = step >= 1 ? selectedOptions[step - 1] : 0;
 
       return (
-        <div className="min-h-screen w-full bg-[#B9D1DF] text-[#111111] font-sans antialiased flex flex-col items-center justify-center p-4 sm:p-8 select-none">
-          <div className={`w-full max-w-md flex flex-col items-center text-center space-y-5 transition-transform ${shake ? 'animate-bounce' : ''}`}>
-            <div className="text-[11px] font-semibold tracking-[0.24em] text-[#111111]/80 uppercase">
+        <div
+          className={`min-h-screen w-full font-sans antialiased flex flex-col items-center justify-center p-4 sm:p-8 select-none transition-colors duration-700 relative overflow-hidden ${
+            isNightMode
+              ? 'bg-[#0D2852] text-[#F9F3DF]'
+              : 'bg-[#B9D1DF] text-[#111111]'
+          }`}
+        >
+          {isNightMode && (
+            <div className="pointer-events-none fixed inset-0 overflow-hidden z-0">
+              <span className="absolute top-12 left-[14%] w-1 h-1 rounded-full bg-white/80" />
+              <span className="absolute top-24 left-[36%] w-1.5 h-1.5 rounded-full bg-[#F4DA6B]/85" />
+              <span className="absolute top-16 right-[28%] w-1 h-1 rounded-full bg-white/75" />
+              <span className="absolute top-36 right-[14%] w-1.5 h-1.5 rounded-full bg-[#F4DA6B]/75" />
+              <span className="absolute top-48 left-[22%] w-1 h-1 rounded-full bg-white/60" />
+              <span className="absolute top-28 left-[54%] w-2 h-0.5 rotate-[-28deg] rounded-full bg-white/80" />
+            </div>
+          )}
+
+          <div className={`relative z-10 w-full max-w-md flex flex-col items-center text-center space-y-5 transition-transform ${shake ? 'animate-bounce' : ''}`}>
+            <div
+              className={`text-[11px] font-semibold tracking-[0.24em] uppercase ${
+                isNightMode ? 'text-[#F4DA6B]/90' : 'text-[#111111]/80'
+              }`}
+            >
               — SECRET ARCHIVE GATE —
             </div>
             <RedBoxQuokkaIllustration />
@@ -161,15 +182,29 @@
             {step === 0 && (
               <form onSubmit={handlePasswordSubmit} className="w-full space-y-4">
                 <div className="space-y-1">
-                  <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#111111]">
+                  <h1
+                    className={`text-2xl sm:text-3xl font-bold tracking-tight ${
+                      isNightMode ? 'text-[#F4DA6B]' : 'text-[#111111]'
+                    }`}
+                  >
                     비밀 코드를 입력하세요
                   </h1>
-                  <p className="text-xs text-[#1F2D38]/80">
+                  <p
+                    className={`text-xs ${
+                      isNightMode ? 'text-[#DCE7F7]/85' : 'text-[#1F2D38]/80'
+                    }`}
+                  >
                     쿼카의 빨간 상자를 열기 위한 첫 번째 열쇠가 필요해요.
                   </p>
                 </div>
 
-                <div className="bg-white/80 rounded-[26px] p-4 shadow-[0_8px_24px_rgba(25,45,60,0.06)] space-y-3">
+                <div
+                  className={`rounded-[26px] p-4 space-y-3 ${
+                    isNightMode
+                      ? 'bg-[#153970]/90 border border-[#F4DA6B]/25 shadow-[0_8px_24px_rgba(4,12,28,0.35)]'
+                      : 'bg-white/80 shadow-[0_8px_24px_rgba(25,45,60,0.06)]'
+                  }`}
+                >
                   <div className="relative flex items-center">
                     <span className="text-xs text-[#7A8894] absolute left-4">🔑</span>
                     <input
@@ -188,7 +223,11 @@
                   </div>
                   <button
                     type="submit"
-                    className="w-full py-2.5 rounded-full bg-[#111111] hover:bg-[#2A2A2A] text-white text-xs font-medium transition-all flex items-center justify-center gap-1.5"
+                    className={`w-full py-2.5 rounded-full text-xs font-medium transition-all flex items-center justify-center gap-1.5 ${
+                      isNightMode
+                        ? 'bg-[#F4DA6B] hover:bg-[#FCE686] text-[#0D2852] font-bold'
+                        : 'bg-[#111111] hover:bg-[#2A2A2A] text-white'
+                    }`}
                   >
                     <span>다음 단계로 이동</span>
                   </button>
@@ -203,18 +242,42 @@
                     <span
                       key={num}
                       className={`h-1.5 rounded-full transition-all ${
-                        num === step ? 'w-7 bg-[#111111]' : num < step ? 'w-3 bg-[#111111]/55' : 'w-3 bg-white/70'
+                        isNightMode
+                          ? num === step
+                            ? 'w-7 bg-[#F4DA6B]'
+                            : num < step
+                            ? 'w-3 bg-[#F4DA6B]/55'
+                            : 'w-3 bg-white/30'
+                          : num === step
+                          ? 'w-7 bg-[#111111]'
+                          : num < step
+                          ? 'w-3 bg-[#111111]/55'
+                          : 'w-3 bg-white/70'
                       }`}
                     />
                   ))}
                 </div>
 
-                <div className="bg-white/85 rounded-[28px] p-5 sm:p-6 shadow-[0_8px_24px_rgba(25,45,60,0.06)] text-left space-y-4">
+                <div
+                  className={`rounded-[28px] p-5 sm:p-6 text-left space-y-4 ${
+                    isNightMode
+                      ? 'bg-[#153970]/92 border border-[#F4DA6B]/25 shadow-[0_8px_24px_rgba(4,12,28,0.35)]'
+                      : 'bg-white/85 shadow-[0_8px_24px_rgba(25,45,60,0.06)]'
+                  }`}
+                >
                   <div className="space-y-1">
-                    <span className="text-[10px] font-mono text-[#7A8894]">
+                    <span
+                      className={`text-[10px] font-mono ${
+                        isNightMode ? 'text-[#F4DA6B]/80' : 'text-[#7A8894]'
+                      }`}
+                    >
                       QUESTION 0{step} / 04 · TODAY&apos;S RANDOM QUIZ
                     </span>
-                    <h2 className="text-sm sm:text-base font-bold text-[#111111] leading-snug break-keep">
+                    <h2
+                      className={`text-sm sm:text-base font-bold leading-snug break-keep ${
+                        isNightMode ? 'text-[#F9F3DF]' : 'text-[#111111]'
+                      }`}
+                    >
                       {currentQuestion.question}
                     </h2>
                   </div>
@@ -229,14 +292,24 @@
                           key={optNum}
                           onClick={() => handleSelectOption(step - 1, optNum)}
                           className={`w-full px-4 py-2.5 rounded-2xl text-xs font-medium text-left transition-all flex items-center gap-3 border ${
-                            isSelected
+                            isNightMode
+                              ? isSelected
+                                ? 'bg-[#F4DA6B] text-[#0D2852] border-[#F4DA6B] font-bold'
+                                : 'bg-[#0F2F5E]/85 hover:bg-[#194484] text-[#F9F3DF] border-[#F4DA6B]/20'
+                              : isSelected
                               ? 'bg-[#111111] text-white border-[#111111]'
                               : 'bg-white/90 hover:bg-white text-[#111111] border-black/8'
                           }`}
                         >
                           <span
                             className={`w-5 h-5 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0 ${
-                              isSelected ? 'bg-white text-[#111111]' : 'bg-[#EFECE6] text-[#111111]'
+                              isNightMode
+                                ? isSelected
+                                  ? 'bg-[#0D2852] text-[#F4DA6B]'
+                                  : 'bg-[#1B498C] text-[#F4DA6B]'
+                                : isSelected
+                                ? 'bg-white text-[#111111]'
+                                : 'bg-[#EFECE6] text-[#111111]'
                             }`}
                           >
                             {optNum}
@@ -247,21 +320,33 @@
                     })}
                   </div>
 
-                  <div className="flex items-center justify-between pt-2 border-t border-black/5">
+                  <div
+                    className={`flex items-center justify-between pt-2 border-t ${
+                      isNightMode ? 'border-[#F4DA6B]/15' : 'border-black/5'
+                    }`}
+                  >
                     <button
                       type="button"
                       onClick={() => {
                         setErrorMsg('');
                         setStep(step - 1);
                       }}
-                      className="px-3.5 py-1.5 rounded-full text-[11px] font-medium text-[#666666] hover:text-[#111111]"
+                      className={`px-3.5 py-1.5 rounded-full text-[11px] font-medium ${
+                        isNightMode
+                          ? 'text-[#DCE7F7]/80 hover:text-[#F4DA6B]'
+                          : 'text-[#666666] hover:text-[#111111]'
+                      }`}
                     >
                       ← 이전
                     </button>
                     <button
                       type="button"
                       onClick={handleNextQuestion}
-                      className="px-5 py-2 rounded-full bg-[#111111] hover:bg-[#2A2A2A] text-white text-xs font-medium transition-all"
+                      className={`px-5 py-2 rounded-full text-xs font-medium transition-all ${
+                        isNightMode
+                          ? 'bg-[#F4DA6B] hover:bg-[#FCE686] text-[#0D2852] font-bold'
+                          : 'bg-[#111111] hover:bg-[#2A2A2A] text-white'
+                      }`}
                     >
                       {step < 4
                         ? currentChoice === 0 ? '그냥 넘어가기 →' : '다음 문제 →'
@@ -273,7 +358,13 @@
             )}
 
             {errorMsg && (
-              <p className="text-xs font-medium text-[#9E2A1C] bg-white/80 px-4 py-1.5 rounded-full">
+              <p
+                className={`text-xs font-medium px-4 py-1.5 rounded-full ${
+                  isNightMode
+                    ? 'text-[#FFE2DF] bg-[#9E2A1C]/90'
+                    : 'text-[#9E2A1C] bg-white/80'
+                }`}
+              >
                 {errorMsg}
               </p>
             )}
@@ -282,14 +373,110 @@
       );
     }
 
-    // 1. 메인 일러스트: 하얀 마시멜로 위 빨간 사과 & 앉은 쿼카 (오늘 3개 이상 완료 시 축하 쿼카 변신)
-    function PeekingQuokkaIllustration({ completedCount, totalCount, todayCompletedCount }) {
+    // 1. 메인 일러스트: 주간/야간 모드 및 오늘 3개 이상 완료 시 축하 쿼카 변신
+    function PeekingQuokkaIllustration({ completedCount, totalCount, todayCompletedCount, isNightMode }) {
       const isCelebration = todayCompletedCount >= 3;
 
       return (
         <div className="relative flex items-center justify-center lg:justify-end select-none w-full">
           <div className="relative w-full max-w-[440px] sm:max-w-[500px] h-52 sm:h-60 flex items-center justify-center">
-            {isCelebration ? (
+            {isNightMode ? (
+              isCelebration ? (
+                <svg viewBox="0 0 420 220" className="w-full h-full overflow-visible drop-shadow-[0_14px_24px_rgba(4,12,28,0.45)]">
+                  <defs>
+                    <filter id="nightCelebrateGouache" x="-10%" y="-10%" width="120%" height="120%">
+                      <feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="3" result="noise" />
+                      <feDisplacementMap in="SourceGraphic" in2="noise" scale="2.4" xChannelSelector="R" yChannelSelector="G" />
+                    </filter>
+                  </defs>
+                  <ellipse cx="235" cy="196" rx="112" ry="8" fill="#071630" opacity="0.55" />
+                  <circle cx="96" cy="82" r="46" fill="#F4DA6B" opacity="0.14" />
+                  <g filter="url(#nightCelebrateGouache)">
+                    <ellipse cx="96" cy="186" rx="18" ry="4" fill="#4A2E1B" />
+                    <path d="M94,104 L98,104 L99,185 L93,185 Z" fill="#5D3A22" />
+                    <path d="M82,62 L110,62 L118,104 L74,104 Z" fill="#F3DC78" />
+                    <ellipse cx="96" cy="104" rx="22" ry="3.5" fill="#D4B74E" />
+                    <rect x="148" y="64" width="10" height="82" rx="4" fill="#683E1E" />
+                    <circle cx="153" cy="62" r="7" fill="#683E1E" />
+                    <rect x="312" y="72" width="10" height="86" rx="4" fill="#683E1E" />
+                    <circle cx="317" cy="70" r="7" fill="#683E1E" />
+                    <path d="M154,84 Q235,64 316,88 L316,135 L154,135 Z" fill="#7D4B25" />
+                    <rect x="162" y="92" width="76" height="36" rx="14" fill="#1778C2" />
+                    <rect x="234" y="96" width="72" height="36" rx="14" fill="#1778C2" />
+                    <path d="M182,126 C176,112 178,94 186,86 C182,76 189,65 199,67 C206,68 210,73 213,77 C219,76 225,76 230,78 C235,72 243,70 250,74 C256,78 255,89 250,96 C255,104 254,118 247,128 Z" fill="#C69C76" />
+                    <polygon points="225,77 241,66 238,83" fill="#D9453B" />
+                    <circle cx="243" cy="65" r="3.5" fill="#FAF8F5" />
+                    <path d="M204,91 Q209,93 213,91" fill="none" stroke="#1C1512" strokeWidth="2.4" strokeLinecap="round" />
+                    <path d="M222,89 Q227,91 231,89" fill="none" stroke="#1C1512" strokeWidth="2.4" strokeLinecap="round" />
+                    <ellipse cx="218" cy="100" rx="6" ry="5.2" fill="#1C1512" />
+                    <path d="M209,108 Q218,115 228,107" fill="none" stroke="#1C1512" strokeWidth="2.6" strokeLinecap="round" />
+                    <path d="M186,126 C172,124 162,115 162,104 L173,102 C174,110 181,115 190,117 Z" fill="#C69C76" />
+                    <ellipse cx="166" cy="99" rx="7.5" ry="6.5" fill="#2A1F1B" />
+                    <path d="M167,94 L168,86 C168,84 172,84 172,87 L171,95 Z" fill="#2A1F1B" />
+                    <path d="M244,132 C242,122 244,111 248,106 C246,100 250,94 256,95 C261,96 264,100 266,102 C271,102 276,102 280,102 C283,98 289,95 294,98 C299,101 298,108 294,113 C297,119 296,128 292,134 Z" fill="#FAF8F5" />
+                    <circle cx="266" cy="111" r="1.9" fill="#1C1512" />
+                    <circle cx="277" cy="110" r="1.9" fill="#1C1512" />
+                    <path d="M268,117 Q272,114 275,117 Q278,114 281,117" fill="none" stroke="#1C1512" strokeWidth="2" strokeLinecap="round" />
+                    <path d="M140,142 Q215,116 306,136 L302,178 Q220,188 138,166 Z" fill="#C84638" />
+                    <path d="M154,138 L294,154 M148,150 L296,166 M176,130 L166,172 M210,126 L202,176 M246,128 L240,178 M278,132 L274,178" stroke="#9E3125" strokeWidth="2.4" opacity="0.55" />
+                    <ellipse cx="232" cy="126" rx="8" ry="5.5" fill="#2A1F1B" />
+                    <rect x="136" y="146" width="9" height="46" rx="4" fill="#683E1E" />
+                    <rect x="264" y="156" width="9" height="44" rx="4" fill="#683E1E" />
+                    <path d="M142,154 Q204,142 268,162 L268,186 L142,178 Z" fill="#7D4B25" />
+                    <path d="M322,188 Q344,174 366,184 Q354,196 322,188 Z" fill="#1B82D1" />
+                    <circle cx="368" cy="183" r="4" fill="#E04F44" />
+                    <polygon points="318,195 332,190 334,200 318,200" fill="#D9453B" />
+                    <circle cx="316" cy="194" r="2.8" fill="#FAF8F5" />
+                  </g>
+                </svg>
+              ) : (
+                <svg viewBox="0 0 420 220" className="w-full h-full overflow-visible drop-shadow-[0_14px_24px_rgba(4,12,28,0.45)]">
+                  <defs>
+                    <filter id="nightSleepGouache" x="-10%" y="-10%" width="120%" height="120%">
+                      <feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="3" result="noise" />
+                      <feDisplacementMap in="SourceGraphic" in2="noise" scale="2.4" xChannelSelector="R" yChannelSelector="G" />
+                    </filter>
+                  </defs>
+                  <ellipse cx="235" cy="196" rx="112" ry="8" fill="#071630" opacity="0.55" />
+                  <circle cx="96" cy="82" r="46" fill="#F4DA6B" opacity="0.14" />
+                  <g filter="url(#nightSleepGouache)">
+                    <ellipse cx="96" cy="186" rx="18" ry="4" fill="#4A2E1B" />
+                    <path d="M94,104 L98,104 L99,185 L93,185 Z" fill="#5D3A22" />
+                    <path d="M82,62 L110,62 L118,104 L74,104 Z" fill="#F3DC78" />
+                    <ellipse cx="96" cy="104" rx="22" ry="3.5" fill="#D4B74E" />
+                    <rect x="148" y="64" width="10" height="82" rx="4" fill="#683E1E" />
+                    <circle cx="153" cy="62" r="7" fill="#683E1E" />
+                    <rect x="312" y="72" width="10" height="86" rx="4" fill="#683E1E" />
+                    <circle cx="317" cy="70" r="7" fill="#683E1E" />
+                    <path d="M154,84 Q235,64 316,88 L316,135 L154,135 Z" fill="#7D4B25" />
+                    <rect x="162" y="92" width="76" height="36" rx="14" fill="#1778C2" />
+                    <rect x="234" y="96" width="72" height="36" rx="14" fill="#1778C2" />
+                    <path d="M182,126 C176,112 178,94 186,86 C182,76 189,65 199,67 C206,68 210,73 213,77 C219,76 225,76 230,78 C235,72 243,70 250,74 C256,78 255,89 250,96 C255,104 254,118 247,128 Z" fill="#C69C76" />
+                    <polygon points="225,77 241,66 238,83" fill="#D9453B" />
+                    <circle cx="243" cy="65" r="3.5" fill="#FAF8F5" />
+                    <path d="M204,91 Q209,93 213,91" fill="none" stroke="#1C1512" strokeWidth="2.4" strokeLinecap="round" />
+                    <path d="M222,89 Q227,91 231,89" fill="none" stroke="#1C1512" strokeWidth="2.4" strokeLinecap="round" />
+                    <ellipse cx="218" cy="100" rx="6" ry="5.2" fill="#1C1512" />
+                    <path d="M210,108 Q218,113 227,107" fill="none" stroke="#1C1512" strokeWidth="2.4" strokeLinecap="round" />
+                    <path d="M244,132 C242,122 244,111 248,106 C246,100 250,94 256,95 C261,96 264,100 266,102 C271,102 276,102 280,102 C283,98 289,95 294,98 C299,101 298,108 294,113 C297,119 296,128 292,134 Z" fill="#FAF8F5" />
+                    <path d="M263,110 L269,110" stroke="#1C1512" strokeWidth="2" strokeLinecap="round" />
+                    <path d="M275,109 L281,109" stroke="#1C1512" strokeWidth="2" strokeLinecap="round" />
+                    <path d="M268,116 Q272,113 275,116 Q278,113 281,116" fill="none" stroke="#1C1512" strokeWidth="2" strokeLinecap="round" />
+                    <path d="M140,142 Q215,116 306,136 L302,178 Q220,188 138,166 Z" fill="#C84638" />
+                    <path d="M154,138 L294,154 M148,150 L296,166 M176,130 L166,172 M210,126 L202,176 M246,128 L240,178 M278,132 L274,178" stroke="#9E3125" strokeWidth="2.4" opacity="0.55" />
+                    <ellipse cx="184" cy="126" rx="7.5" ry="5" fill="#1C1512" />
+                    <ellipse cx="226" cy="126" rx="7.5" ry="5" fill="#1C1512" />
+                    <rect x="136" y="146" width="9" height="46" rx="4" fill="#683E1E" />
+                    <rect x="264" y="156" width="9" height="44" rx="4" fill="#683E1E" />
+                    <path d="M142,154 Q204,142 268,162 L268,186 L142,178 Z" fill="#7D4B25" />
+                    <path d="M322,188 Q344,174 366,184 Q354,196 322,188 Z" fill="#1B82D1" />
+                    <circle cx="368" cy="183" r="4" fill="#E04F44" />
+                    <polygon points="318,195 332,190 334,200 318,200" fill="#D9453B" />
+                    <circle cx="316" cy="194" r="2.8" fill="#FAF8F5" />
+                  </g>
+                </svg>
+              )
+            ) : isCelebration ? (
               <svg viewBox="0 0 420 220" className="w-full h-full overflow-visible drop-shadow-[0_12px_20px_rgba(25,45,60,0.08)]">
                 <defs>
                   <filter id="celebrateGouache" x="-10%" y="-10%" width="120%" height="120%">
@@ -346,7 +533,13 @@
 
             <div
               className={`absolute bottom-2 right-4 px-3.5 py-1 rounded-full text-[11px] font-medium tracking-wide transition-colors ${
-                isCelebration ? 'bg-[#D64937] text-white shadow-sm' : 'bg-[#111111]/90 text-[#F7F6F2]'
+                isCelebration
+                  ? isNightMode
+                    ? 'bg-[#F4DA6B] text-[#0D2852] font-bold shadow-sm'
+                    : 'bg-[#D64937] text-white shadow-sm'
+                  : isNightMode
+                  ? 'bg-[#F4DA6B]/95 text-[#0D2852] font-semibold'
+                  : 'bg-[#111111]/90 text-[#F7F6F2]'
               }`}
             >
               {isCelebration ? `🎉 오늘 ${todayCompletedCount}개 완료!` : `${completedCount} / ${totalCount} done`}
@@ -435,8 +628,24 @@
       return `${year}-${m}-${d}`;
     }
 
+    function checkIsNightWindow() {
+      const hour = new Date().getHours();
+      return hour >= 22 || hour < 8;
+    }
+
     function App() {
       const [isUnlocked, setIsUnlocked] = useState(false);
+      const [themeOverride, setThemeOverride] = useState(null);
+      const [autoIsNight, setAutoIsNight] = useState(() => checkIsNightWindow());
+
+      useEffect(() => {
+        const timer = setInterval(() => {
+          setAutoIsNight(checkIsNightWindow());
+        }, 30000);
+        return () => clearInterval(timer);
+      }, []);
+
+      const isNightMode = themeOverride !== null ? themeOverride === 'night' : autoIsNight;
 
       const [viewDate, setViewDate] = useState(() => {
         const now = new Date();
@@ -521,7 +730,6 @@
       const [isDiaryArchiveOpen, setIsDiaryArchiveOpen] = useState(false);
       const [hoveredCellPos, setHoveredCellPos] = useState(null);
 
-      // 히어로 4개 인터랙티브 칩 ('note' | 'quest' | 'recommend' | 'flow' | null)
       const [activeHeroTab, setActiveHeroTab] = useState(null);
       const [isAssignPickerVisible, setIsAssignPickerVisible] = useState(false);
 
@@ -543,7 +751,7 @@
       const [notePage, setNotePage] = useState(1);
       const notePhotoFileRef = useRef(null);
 
-      // quest 탭 상태 (쿼카의 오늘의 랜덤 질문 & 답변 아카이브)
+      // quest 탭 상태
       const [quokkaQnaList, setQuokkaQnaList] = useState(() => {
         try {
           const saved = localStorage.getItem(STORAGE_KEY);
@@ -1243,12 +1451,29 @@
       };
 
       if (!isUnlocked) {
-        return <QuokkaSecurityGate onUnlock={() => setIsUnlocked(true)} />;
+        return <QuokkaSecurityGate onUnlock={() => setIsUnlocked(true)} isNightMode={isNightMode} />;
       }
 
       return (
-        <div className="min-h-screen w-full bg-[#B9D1DF] text-[#111111] font-sans antialiased selection:bg-[#111111] selection:text-white flex flex-col">
-          <div className="max-w-[1440px] w-full mx-auto px-4 py-5 sm:px-8 sm:py-8 lg:px-12 lg:py-10 flex-1 flex flex-col space-y-8">
+        <div
+          className={`min-h-screen w-full font-sans antialiased flex flex-col transition-colors duration-700 ${
+            isNightMode
+              ? 'bg-[#0D2852] text-[#F9F3DF] selection:bg-[#F4DA6B] selection:text-[#0D2852]'
+              : 'bg-[#B9D1DF] text-[#111111] selection:bg-[#111111] selection:text-white'
+          }`}
+        >
+          {isNightMode && (
+            <div className="pointer-events-none fixed inset-0 overflow-hidden z-0">
+              <span className="absolute top-12 left-[14%] w-1 h-1 rounded-full bg-white/80" />
+              <span className="absolute top-24 left-[36%] w-1.5 h-1.5 rounded-full bg-[#F4DA6B]/85" />
+              <span className="absolute top-16 right-[28%] w-1 h-1 rounded-full bg-white/75" />
+              <span className="absolute top-36 right-[14%] w-1.5 h-1.5 rounded-full bg-[#F4DA6B]/75" />
+              <span className="absolute top-48 left-[22%] w-1 h-1 rounded-full bg-white/60" />
+              <span className="absolute top-28 left-[54%] w-2 h-0.5 rotate-[-28deg] rounded-full bg-white/80" />
+            </div>
+          )}
+
+          <div className="relative z-10 max-w-[1440px] w-full mx-auto px-4 py-5 sm:px-8 sm:py-8 lg:px-12 lg:py-10 flex-1 flex flex-col space-y-8">
             <header className="flex flex-col space-y-4">
               <div className="flex items-center justify-between pb-2">
                 <div
@@ -1262,22 +1487,59 @@
                   }}
                   className="flex items-center gap-2 cursor-default select-none touch-none py-1 pr-3 rounded-full"
                 >
-                  <span className="text-xs font-semibold text-[#111111] underline underline-offset-4">
+                  <span
+                    className={`text-xs font-semibold underline underline-offset-4 ${
+                      isNightMode ? 'text-[#F4DA6B]' : 'text-[#111111]'
+                    }`}
+                  >
                     Workspace
                   </span>
-                  <span className="w-5 h-5 rounded-full bg-[#111111] text-white flex items-center justify-center text-xs">
+                  <span
+                    className={`w-5 h-5 rounded-full flex items-center justify-center text-xs ${
+                      isNightMode ? 'bg-[#F4DA6B] text-[#0D2852]' : 'bg-[#111111] text-white'
+                    }`}
+                  >
                     →
                   </span>
                 </div>
 
-                <div className="text-[11px] sm:text-xs font-semibold tracking-[0.24em] text-[#111111]/85 uppercase">
+                <div
+                  className={`text-[11px] sm:text-xs font-semibold tracking-[0.24em] uppercase ${
+                    isNightMode ? 'text-[#F4DA6B]/90' : 'text-[#111111]/85'
+                  }`}
+                >
                   — QUOKKA QUEST ARCHIVE —
                 </div>
 
                 <div className="flex items-center gap-1.5">
                   <button
+                    type="button"
+                    onClick={() =>
+                      setThemeOverride((prev) =>
+                        prev === null
+                          ? autoIsNight
+                            ? 'day'
+                            : 'night'
+                          : prev === 'night'
+                          ? 'day'
+                          : 'night'
+                      )
+                    }
+                    className={`px-3 py-1 rounded-full border text-[11px] font-medium transition-all ${
+                      isNightMode
+                        ? 'border-[#F4DA6B]/45 bg-[#153970] text-[#F4DA6B] hover:bg-[#F4DA6B] hover:text-[#0D2852]'
+                        : 'border-[#111111]/25 hover:border-[#111111] hover:bg-[#111111] hover:text-white'
+                    }`}
+                  >
+                    {isNightMode ? '🌙 Night' : '☀️ Day'}
+                  </button>
+                  <button
                     onClick={() => setIsUnlocked(false)}
-                    className="px-3 py-1 rounded-full border border-[#111111]/25 hover:border-[#111111] hover:bg-[#111111] hover:text-white text-[11px] font-medium transition-all"
+                    className={`px-3 py-1 rounded-full border text-[11px] font-medium transition-all ${
+                      isNightMode
+                        ? 'border-[#F4DA6B]/35 text-[#F9F3DF] hover:bg-[#F4DA6B] hover:text-[#0D2852]'
+                        : 'border-[#111111]/25 hover:border-[#111111] hover:bg-[#111111] hover:text-white'
+                    }`}
                   >
                     🔒 Lock
                   </button>
@@ -1286,7 +1548,11 @@
                       setBackupNotice('');
                       setIsResetModalOpen(true);
                     }}
-                    className="px-3.5 py-1 rounded-full border border-[#111111]/25 hover:border-[#111111] hover:bg-[#111111] hover:text-white text-[11px] font-medium transition-all"
+                    className={`px-3.5 py-1 rounded-full border text-[11px] font-medium transition-all ${
+                      isNightMode
+                        ? 'border-[#F4DA6B]/35 text-[#F9F3DF] hover:bg-[#F4DA6B] hover:text-[#0D2852]'
+                        : 'border-[#111111]/25 hover:border-[#111111] hover:bg-[#111111] hover:text-white'
+                    }`}
                   >
                     ↻ Data · Reset
                   </button>
@@ -1295,11 +1561,19 @@
 
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
                 <div className="lg:col-span-6 space-y-4">
-                  <h1 className="text-4xl sm:text-5xl lg:text-[52px] font-bold tracking-tight text-[#111111] leading-[1.08]">
+                  <h1
+                    className={`text-4xl sm:text-5xl lg:text-[52px] font-bold tracking-tight leading-[1.08] ${
+                      isNightMode ? 'text-[#F4DA6B]' : 'text-[#111111]'
+                    }`}
+                  >
                     Today Is &ldquo;{dailyFortune.keyword}&rdquo;
                   </h1>
 
-                  <p className="text-xs sm:text-sm text-[#1F2D38]/85 leading-relaxed max-w-lg">
+                  <p
+                    className={`text-xs sm:text-sm leading-relaxed max-w-lg ${
+                      isNightMode ? 'text-[#DCE7F7]/90' : 'text-[#1F2D38]/85'
+                    }`}
+                  >
                     {dailyFortune.comment}
                   </p>
 
@@ -1319,7 +1593,11 @@
                             setActiveHeroTab((prev) => (prev === chip.id ? null : chip.id))
                           }
                           className={`px-3.5 py-1 rounded-full text-[11px] font-medium border transition-all duration-300 cursor-pointer ${
-                            isActive
+                            isNightMode
+                              ? isActive
+                                ? 'bg-[#F4DA6B] text-[#0D2852] border-[#F4DA6B] font-bold shadow-xs'
+                                : 'border-[#F4DA6B]/35 text-[#F9F3DF]/90 hover:bg-[#F4DA6B] hover:text-[#0D2852] hover:border-[#F4DA6B]'
+                              : isActive
                               ? 'bg-[#111111] text-white border-[#111111] shadow-xs'
                               : 'border-[#111111]/25 text-[#111111]/85 hover:bg-[#111111] hover:text-white hover:border-[#111111]'
                           }`}
@@ -1330,7 +1608,7 @@
                     })}
                   </div>
 
-                  {/* 히어로 칩 선택 시 부드럽게 열리는 아담한 인라인 미니 패널 */}
+                  {/* 히어로 칩 선택 시 열리는 인라인 미니 패널 */}
                   <div
                     className={`grid transition-[grid-template-rows,opacity,margin] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                       activeHeroTab
@@ -1339,8 +1617,7 @@
                     }`}
                   >
                     <div className="overflow-hidden">
-                      <div className="bg-white/85 backdrop-blur-xs rounded-[24px] p-4 shadow-[0_8px_24px_rgba(25,45,60,0.07)] border border-white/80 max-w-lg">
-                        {/* 1) NOTE 패널 */}
+                      <div className="bg-white/90 rounded-[24px] p-4 shadow-[0_8px_24px_rgba(25,45,60,0.07)] border border-white/80 max-w-lg text-[#111111]">
                         {activeHeroTab === 'note' && (
                           <div className="space-y-3">
                             <div className="flex items-center justify-between">
@@ -1381,7 +1658,7 @@
                                   <button
                                     type="button"
                                     onClick={() => setNotePhotoInput('')}
-                                    className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-[#111111] text-white flex items-center justify-center text-[10px]"
+                                    className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-[#111111] text-white text-[10px] flex items-center justify-center"
                                   >
                                     ✕
                                   </button>
@@ -1453,9 +1730,9 @@
                                                   e.stopPropagation();
                                                   handleDeleteHeroNote(item.id);
                                                 }}
-                                                className="text-[#AAAAAA] hover:text-[#D9383A] px-1 text-[10px]"
+                                                className="text-[#AAAAAA] hover:text-[#D9383A] px-1 text-xs"
                                               >
-                                                ✕
+                                                🗑
                                               </button>
                                             </div>
                                           </div>
@@ -1513,7 +1790,6 @@
                           </div>
                         )}
 
-                        {/* 2) QUEST 패널: 쿼카의 오늘의 랜덤 질문 & 답변 아카이브 */}
                         {activeHeroTab === 'quest' && (
                           <div className="space-y-3">
                             <div className="flex items-center justify-between">
@@ -1593,9 +1869,9 @@
                                               e.stopPropagation();
                                               handleDeleteQuokkaQna(item.id);
                                             }}
-                                            className="text-[#AAAAAA] hover:text-[#D9383A] px-1 text-[10px]"
+                                            className="text-[#AAAAAA] hover:text-[#D9383A] px-1 text-xs"
                                           >
-                                            ✕
+                                            🗑
                                           </button>
                                         </div>
                                       </div>
@@ -1640,7 +1916,6 @@
                           </div>
                         )}
 
-                        {/* 3) RECOMMEND 패널 */}
                         {activeHeroTab === 'recommend' && (
                           <div className="space-y-2.5">
                             <div className="flex items-center justify-between">
@@ -1690,7 +1965,6 @@
                           </div>
                         )}
 
-                        {/* 4) FLOW 패널 */}
                         {activeHeroTab === 'flow' && (
                           <div className="space-y-3">
                             <div className="flex items-center justify-between">
@@ -1742,27 +2016,46 @@
                     completedCount={completedQuestsCount}
                     totalCount={quests.length}
                     todayCompletedCount={todayCompletedCount}
+                    isNightMode={isNightMode}
                   />
                 </div>
               </div>
             </header>
 
-            <hr className="border-0 border-t border-white/75 w-full" />
+            <hr
+              className={`border-0 border-t w-full ${
+                isNightMode ? 'border-[#F4DA6B]/25' : 'border-white/75'
+              }`}
+            />
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 flex-1 items-start">
               {/* LEFT COLUMN: 폴더 & 할 일 목록 */}
               <section className="lg:col-span-5 flex flex-col space-y-5">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <span className="text-[11px] font-mono text-[#1F2D38]/65 block">/01 · QUEST BOARD</span>
-                    <h2 className="text-xl font-bold text-[#111111] tracking-tight mt-0.5">
+                    <span
+                      className={`text-[11px] font-mono block ${
+                        isNightMode ? 'text-[#F4DA6B]/75' : 'text-[#1F2D38]/65'
+                      }`}
+                    >
+                      /01 · QUEST BOARD
+                    </span>
+                    <h2
+                      className={`text-xl font-bold tracking-tight mt-0.5 ${
+                        isNightMode ? 'text-[#F9F3DF]' : 'text-[#111111]'
+                      }`}
+                    >
                       폴더 & 할 일 목록
                     </h2>
                   </div>
 
                   <button
                     onClick={() => setIsFolderModalOpen(true)}
-                    className="px-4 py-2 rounded-full bg-[#111111] hover:bg-[#2A2A2A] text-white text-xs font-medium transition-all shrink-0"
+                    className={`px-4 py-2 rounded-full text-xs font-medium transition-all shrink-0 ${
+                      isNightMode
+                        ? 'bg-[#F4DA6B] hover:bg-[#FCE686] text-[#0D2852] font-semibold'
+                        : 'bg-[#111111] hover:bg-[#2A2A2A] text-white'
+                    }`}
                   >
                     + 폴더 관리
                   </button>
@@ -1772,7 +2065,11 @@
                   <button
                     onClick={() => setSelectedFolderId('ALL')}
                     className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-all shrink-0 border ${
-                      selectedFolderId === 'ALL'
+                      isNightMode
+                        ? selectedFolderId === 'ALL'
+                          ? 'bg-[#F4DA6B] text-[#0D2852] border-[#F4DA6B] font-bold'
+                          : 'bg-[#16396E] text-[#F9F3DF] border-[#F4DA6B]/25 hover:bg-[#1E4A8C]'
+                        : selectedFolderId === 'ALL'
                         ? 'bg-[#111111] text-white border-[#111111]'
                         : 'bg-white/75 text-[#111111] border-[#111111]/15 hover:bg-white'
                     }`}
@@ -1787,7 +2084,11 @@
                         key={folder.id}
                         onClick={() => setSelectedFolderId(folder.id)}
                         className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-all shrink-0 border flex items-center gap-1.5 ${
-                          isSelected
+                          isNightMode
+                            ? isSelected
+                              ? 'bg-[#F4DA6B] text-[#0D2852] border-[#F4DA6B] font-bold'
+                              : 'bg-[#16396E] text-[#F9F3DF] border-[#F4DA6B]/25 hover:bg-[#1E4A8C]'
+                            : isSelected
                             ? 'bg-[#111111] text-white border-[#111111]'
                             : 'bg-white/75 text-[#111111] border-[#111111]/15 hover:bg-white'
                         }`}
@@ -1801,7 +2102,9 @@
 
                 <form
                   onSubmit={handleAddQuest}
-                  className="bg-white/60 rounded-[24px] p-3.5 space-y-2.5"
+                  className={`rounded-[24px] p-3.5 space-y-2.5 ${
+                    isNightMode ? 'bg-[#153970]/85 border border-[#F4DA6B]/20' : 'bg-white/60'
+                  }`}
                 >
                   <div className="flex items-center gap-2">
                     <input
@@ -1813,7 +2116,11 @@
                     />
                     <button
                       type="submit"
-                      className="px-4 py-2 rounded-full bg-[#111111] hover:bg-[#2A2A2A] text-white text-xs font-medium transition-colors shrink-0"
+                      className={`px-4 py-2 rounded-full text-xs font-medium transition-colors shrink-0 ${
+                        isNightMode
+                          ? 'bg-[#F4DA6B] hover:bg-[#FCE686] text-[#0D2852] font-bold'
+                          : 'bg-[#111111] hover:bg-[#2A2A2A] text-white'
+                      }`}
                     >
                       + 추가
                     </button>
@@ -1843,9 +2150,17 @@
                   </div>
                 </form>
 
-                <div className="flex items-center justify-between px-1 text-xs text-[#1F2D38]/75">
+                <div
+                  className={`flex items-center justify-between px-1 text-xs ${
+                    isNightMode ? 'text-[#DCE7F7]/80' : 'text-[#1F2D38]/75'
+                  }`}
+                >
                   <span className="font-medium">Items ({visibleQuests.length}) · 가까운 날짜 순</span>
-                  <label className="flex items-center gap-1.5 cursor-pointer select-none hover:text-[#111111]">
+                  <label
+                    className={`flex items-center gap-1.5 cursor-pointer select-none ${
+                      isNightMode ? 'hover:text-[#F4DA6B]' : 'hover:text-[#111111]'
+                    }`}
+                  >
                     <input
                       type="checkbox"
                       checked={hideAssigned}
@@ -1858,7 +2173,7 @@
 
                 <div className="space-y-2.5 max-h-[420px] overflow-y-auto pr-1">
                   {visibleQuests.length === 0 ? (
-                    <div className="bg-white/55 rounded-[26px] p-8 text-center space-y-2">
+                    <div className="bg-white/75 rounded-[26px] p-8 text-center space-y-2">
                       <CupQuokkaAccent />
                       <p className="text-sm font-semibold text-[#111111]">표시할 할 일이 없어요</p>
                       <p className="text-xs text-[#1F2D38]/70">상단 입력창에서 새로운 할 일을 추가해보세요.</p>
@@ -1884,22 +2199,22 @@
                           }}
                           className={`group rounded-[22px] p-3.5 transition-all duration-300 cursor-grab active:cursor-grabbing ${
                             isHighlighted
-                              ? 'bg-[#FFF5D6] ring-2 ring-[#111111] scale-[1.01]'
+                              ? 'bg-[#FFF5D6] ring-2 ring-[#F4DA6B] scale-[1.01]'
                               : quest.completed
-                              ? 'bg-white/50 opacity-60'
+                              ? 'bg-white/60 opacity-65'
                               : isDueToday
-                              ? 'bg-[#FFF2E2] hover:bg-[#FFEAD2] ring-1 ring-[#D9825B]/45 shadow-[0_3px_12px_rgba(185,95,55,0.08)]'
-                              : 'bg-white/90 hover:bg-white shadow-[0_2px_10px_rgba(25,45,60,0.04)]'
+                              ? 'bg-[#FFF2E2] hover:bg-[#FFEAD2] ring-1 ring-[#D9825B]/55 shadow-[0_3px_12px_rgba(185,95,55,0.12)]'
+                              : 'bg-white/95 hover:bg-white shadow-[0_2px_10px_rgba(25,45,60,0.06)]'
                           }`}
                         >
                           <div className="flex items-start gap-2.5">
                             <div className="flex items-center gap-1.5 pt-0.5 shrink-0">
-                              <span className="text-[11px] text-[#9AA8B5] group-hover:text-[#111111]">⋮⋮</span>
+                              <span className="text-[#9AA8B5] text-xs select-none">⋮⋮</span>
                               <button
                                 onClick={() => handleToggleQuestComplete(quest.id)}
-                                className="text-sm text-[#7A8894] hover:text-[#111111] transition-colors"
+                                className="text-[#111111] text-sm font-bold"
                               >
-                                {quest.completed ? '●' : '○'}
+                                {quest.completed ? '☑' : '☐'}
                               </button>
                             </div>
 
@@ -1936,7 +2251,7 @@
                                       type="submit"
                                       className="px-3 py-1 rounded-full bg-[#111111] text-white text-[11px] font-medium"
                                     >
-                                      ✓ 저장
+                                      저장
                                     </button>
                                     <button
                                       type="button"
@@ -1951,7 +2266,9 @@
                                 <>
                                   <div className="flex flex-wrap items-center gap-1.5">
                                     {folder && (
-                                      <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-medium border ${folderColor.badge}`}>
+                                      <span
+                                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-medium border ${folderColor.badge}`}
+                                      >
                                         {folder.name}
                                       </span>
                                     )}
@@ -1963,7 +2280,9 @@
                                     {quest.assignedDate && (
                                       <span
                                         className={`px-2.5 py-0.5 rounded-full text-[10px] font-medium ${
-                                          isDueToday ? 'bg-[#C85334] text-white' : 'bg-[#111111] text-white'
+                                          isDueToday
+                                            ? 'bg-[#C85334] text-white'
+                                            : 'bg-[#111111] text-white'
                                         }`}
                                       >
                                         📅 {isDueToday ? `오늘 · ${formatShortDate(quest.assignedDate)}` : formatShortDate(quest.assignedDate)}
@@ -1989,15 +2308,15 @@
                                     </button>
                                     <button
                                       onClick={() => handleStartEditQuest(quest)}
-                                      className="px-2 py-1 rounded-full text-[#9AA8B5] hover:text-[#111111] hover:bg-black/5 text-xs transition-colors"
+                                      className="p-1 rounded-full text-[#9AA8B5] hover:text-[#111111] text-xs"
                                     >
                                       ✎
                                     </button>
                                     <button
                                       onClick={() => handleDeleteQuest(quest.id)}
-                                      className="px-2 py-1 rounded-full text-[#9AA8B5] hover:text-[#D9383A] hover:bg-black/5 text-xs transition-colors"
+                                      className="p-1 rounded-full text-[#9AA8B5] hover:text-[#D9383A] text-xs"
                                     >
-                                      ✕
+                                      🗑
                                     </button>
                                   </div>
                                 </>
@@ -2010,30 +2329,60 @@
                   )}
                 </div>
 
-                <hr className="border-0 border-t border-white/60 w-full" />
+                <hr
+                  className={`border-0 border-t w-full ${
+                    isNightMode ? 'border-[#F4DA6B]/20' : 'border-white/60'
+                  }`}
+                />
 
                 <div className="space-y-2.5 pt-0.5">
                   <div className="flex items-center justify-between px-1">
                     <div>
-                      <span className="text-[11px] font-mono text-[#1F2D38]/65 block">/03 · DAILY NOTE</span>
-                      <h3 className="text-base font-bold text-[#111111] tracking-tight mt-0.5">
+                      <span
+                        className={`text-[11px] font-mono block ${
+                          isNightMode ? 'text-[#F4DA6B]/75' : 'text-[#1F2D38]/65'
+                        }`}
+                      >
+                        /03 · DAILY NOTE
+                      </span>
+                      <h3
+                        className={`text-base font-bold tracking-tight mt-0.5 ${
+                          isNightMode ? 'text-[#F9F3DF]' : 'text-[#111111]'
+                        }`}
+                      >
                         오늘의 짧은 일기
                       </h3>
                     </div>
                     <div className="flex items-center gap-1.5">
                       <button
                         onClick={() => setIsDiaryArchiveOpen(true)}
-                        className="px-3 py-1 rounded-full bg-white/80 hover:bg-[#111111] hover:text-white text-[11px] font-medium text-[#111111] transition-colors"
+                        className={`px-3 py-1 rounded-full text-[11px] font-medium transition-colors ${
+                          isNightMode
+                            ? 'bg-[#16396E] text-[#F4DA6B] border border-[#F4DA6B]/25 hover:bg-[#F4DA6B] hover:text-[#0D2852]'
+                            : 'bg-white/80 hover:bg-[#111111] hover:text-white text-[#111111]'
+                        }`}
                       >
                         기록 모아보기 ({savedDiaryEntries.length})
                       </button>
-                      <span className="px-3 py-1 rounded-full bg-white/65 text-[11px] font-medium text-[#1F2D38]/80">
+                      <span
+                        className={`px-3 py-1 rounded-full text-[11px] font-medium ${
+                          isNightMode
+                            ? 'bg-[#16396E] text-[#DCE7F7]/85'
+                            : 'bg-white/65 text-[#1F2D38]/80'
+                        }`}
+                      >
                         {formatShortDate(todayKey)}
                       </span>
                     </div>
                   </div>
 
-                  <div className="bg-white/75 focus-within:bg-white rounded-[24px] p-4 transition-all shadow-[0_2px_10px_rgba(25,45,60,0.03)]">
+                  <div
+                    className={`rounded-[24px] p-4 transition-all shadow-[0_2px_10px_rgba(25,45,60,0.03)] ${
+                      isNightMode
+                        ? 'bg-[#FFFDF5]/95 focus-within:bg-white'
+                        : 'bg-white/75 focus-within:bg-white'
+                    }`}
+                  >
                     <textarea
                       rows={3}
                       value={todayDiaryText}
@@ -2053,39 +2402,64 @@
               <section className="lg:col-span-7 flex flex-col space-y-5">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
-                    <span className="text-[11px] font-mono text-[#1F2D38]/65 block">/02 · SCHEDULE</span>
+                    <span
+                      className={`text-[11px] font-mono block ${
+                        isNightMode ? 'text-[#F4DA6B]/75' : 'text-[#1F2D38]/65'
+                      }`}
+                    >
+                      /02 · SCHEDULE
+                    </span>
                     <div className="flex items-center gap-2 mt-1">
                       <button
                         onClick={handlePrevMonth}
-                        className="w-8 h-8 rounded-full bg-white/80 hover:bg-[#111111] hover:text-white flex items-center justify-center text-[#111111] text-xs transition-colors"
+                        className={`w-8 h-8 rounded-full flex items-center justify-center text-xs transition-colors ${
+                          isNightMode
+                            ? 'bg-[#16396E] text-[#F4DA6B] hover:bg-[#F4DA6B] hover:text-[#0D2852]'
+                            : 'bg-white/80 hover:bg-[#111111] hover:text-white text-[#111111]'
+                        }`}
                       >
                         ◀
                       </button>
-                      <h2 className="text-xl sm:text-2xl font-bold text-[#111111] min-w-[126px] text-center tracking-tight">
+                      <h2
+                        className={`text-xl sm:text-2xl font-bold min-w-[126px] text-center tracking-tight ${
+                          isNightMode ? 'text-[#F9F3DF]' : 'text-[#111111]'
+                        }`}
+                      >
                         {viewDate.year}. {String(viewDate.month + 1).padStart(2, '0')}
                       </h2>
                       <button
                         onClick={handleNextMonth}
-                        className="w-8 h-8 rounded-full bg-white/80 hover:bg-[#111111] hover:text-white flex items-center justify-center text-[#111111] text-xs transition-colors"
+                        className={`w-8 h-8 rounded-full flex items-center justify-center text-xs transition-colors ${
+                          isNightMode
+                            ? 'bg-[#16396E] text-[#F4DA6B] hover:bg-[#F4DA6B] hover:text-[#0D2852]'
+                            : 'bg-white/80 hover:bg-[#111111] hover:text-white text-[#111111]'
+                        }`}
                       >
                         ▶
                       </button>
                       <button
                         onClick={handleGoToday}
-                        className="ml-1 px-3.5 py-1 rounded-full bg-white/75 hover:bg-[#111111] hover:text-white text-[#111111] text-xs font-medium transition-colors"
+                        className={`ml-1 px-3.5 py-1 rounded-full text-xs font-medium transition-colors ${
+                          isNightMode
+                            ? 'bg-[#F4DA6B] text-[#0D2852] font-bold hover:bg-[#FCE686]'
+                            : 'bg-white/75 hover:bg-[#111111] hover:text-white text-[#111111]'
+                        }`}
                       >
                         Today
                       </button>
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[#111111]/80">
-                    <span className="px-3 py-1 rounded-full bg-white/65">1클릭: 위치 보기</span>
-                    <span className="px-3 py-1 rounded-full bg-white/65">2클릭: 완료 체크</span>
+                  <div
+                    className={`flex flex-wrap items-center gap-1.5 text-[11px] ${
+                      isNightMode ? 'text-[#DCE7F7]/85' : 'text-[#111111]/80'
+                    }`}
+                  >
+                    <span className={`px-3 py-1 rounded-full ${isNightMode ? 'bg-[#16396E]' : 'bg-white/65'}`}>1클릭: 위치 보기</span>
+                    <span className={`px-3 py-1 rounded-full ${isNightMode ? 'bg-[#16396E]' : 'bg-white/65'}`}>2클릭: 완료 체크</span>
                   </div>
                 </div>
 
-                {/* 요일 헤더 */}
                 <div
                   className="grid gap-1.5 text-center transition-[grid-template-columns] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
                   style={{
@@ -2097,8 +2471,18 @@
                   {['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'].map((d, i) => (
                     <div
                       key={d}
-                      className={`py-1.5 text-[10px] font-semibold tracking-wider rounded-full bg-white/55 ${
-                        i === 0 ? 'text-[#B84A39]' : i === 6 ? 'text-[#28507A]' : 'text-[#1F2D38]'
+                      className={`py-1.5 text-[10px] font-semibold tracking-wider rounded-full ${
+                        isNightMode
+                          ? i === 0
+                            ? 'bg-[#16396E] text-[#F28B7D]'
+                            : i === 6
+                            ? 'bg-[#16396E] text-[#8EC5FC]'
+                            : 'bg-[#16396E] text-[#F4DA6B]'
+                          : i === 0
+                          ? 'bg-white/55 text-[#B84A39]'
+                          : i === 6
+                          ? 'bg-white/55 text-[#28507A]'
+                          : 'bg-white/55 text-[#1F2D38]'
                       }`}
                     >
                       {d}
@@ -2106,7 +2490,6 @@
                   ))}
                 </div>
 
-                {/* 달력 날짜 그리드 */}
                 <div
                   onMouseLeave={handleGridMouseLeave}
                   className="grid gap-1.5 sm:gap-2 transition-[grid-template-columns] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
@@ -2126,7 +2509,9 @@
                         <div
                           key={`blank-${idx}`}
                           onMouseEnter={() => handleCellMouseEnter(rowIdx, colIdx)}
-                          className="rounded-[20px] bg-white/25 transition-colors duration-300"
+                          className={`rounded-[20px] transition-colors duration-300 ${
+                            isNightMode ? 'bg-white/10' : 'bg-white/25'
+                          }`}
                         />
                       );
                     }
@@ -2155,41 +2540,63 @@
                         onDrop={(e) => handleDropOnCell(e, dateKey)}
                         className={`group rounded-[20px] p-1.5 sm:p-2 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer flex flex-col justify-between overflow-hidden ${
                           isDragTarget
-                            ? 'bg-[#FFF5D6] ring-2 ring-[#111111]'
+                            ? 'bg-[#FFF5D6] ring-2 ring-[#F4DA6B]'
                             : isHoveredCell
-                            ? 'bg-white ring-1.5 ring-[#111111]/40 shadow-[0_10px_24px_rgba(25,45,60,0.1)] opacity-100'
-                            : isDimmedCell
-                            ? 'bg-white/60 opacity-50'
-                            : isToday
-                            ? 'bg-white ring-2 ring-[#111111]'
-                            : 'bg-white/85 hover:bg-white shadow-[0_2px_8px_rgba(25,45,60,0.03)]'
+                        ? isNightMode
+                          ? 'bg-[#1B4684] ring-2 ring-[#F4DA6B] shadow-[0_10px_24px_rgba(4,12,28,0.45)] opacity-100'
+                          : 'bg-white ring-1.5 ring-[#111111]/40 shadow-[0_10px_24px_rgba(25,45,60,0.1)] opacity-100'
+                        : isDimmedCell
+                        ? isNightMode
+                          ? 'bg-[#123261]/70 opacity-60'
+                          : 'bg-white/60 opacity-50'
+                        : isToday
+                        ? isNightMode
+                          ? 'bg-[#1A427D] ring-2 ring-[#F4DA6B]'
+                          : 'bg-white ring-2 ring-[#111111]'
+                        : isNightMode
+                        ? 'bg-[#143566]/90 hover:bg-[#19407A] shadow-[0_4px_14px_rgba(4,12,28,0.22)]'
+                        : 'bg-white/85 hover:bg-white shadow-[0_2px_8px_rgba(25,45,60,0.03)]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between mb-1 shrink-0">
+                      <div className="flex items-center gap-1">
+                        <span
+                          className={`text-[11px] font-semibold w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${
+                            isNightMode
+                              ? isToday
+                                ? 'bg-[#F4DA6B] text-[#0D2852] font-bold'
+                                : dayOfWeek === 0
+                                ? 'text-[#F68E7F]'
+                                : dayOfWeek === 6
+                                ? 'text-[#93C5FD]'
+                                : 'text-[#F4DA6B]'
+                              : isToday
+                              ? 'bg-[#111111] text-white'
+                              : dayOfWeek === 0
+                              ? 'text-[#B84A39]'
+                              : dayOfWeek === 6
+                              ? 'text-[#28507A]'
+                              : 'text-[#111111]'
+                          }`}
+                        >
+                          {day}
+                        </span>
+                        {hasDiary && (
+                          <span className="w-4 h-4 rounded-full bg-[#EFECE6] text-[#5E2C1A] text-[9px] flex items-center justify-center shrink-0">
+                            ✒
+                          </span>
+                        )}
+                      </div>
+                      <span
+                        className={`opacity-0 group-hover:opacity-100 transition-opacity w-5 h-5 rounded-full text-xs flex items-center justify-center shrink-0 ${
+                          isNightMode
+                            ? 'bg-[#F4DA6B]/25 text-[#F4DA6B]'
+                            : 'bg-[#B9D1DF]/45 text-[#111111]'
                         }`}
                       >
-                        <div className="flex items-center justify-between mb-1 shrink-0">
-                          <div className="flex items-center gap-1">
-                            <span
-                              className={`text-[11px] font-semibold w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${
-                                isToday
-                                  ? 'bg-[#111111] text-white'
-                                  : dayOfWeek === 0
-                                  ? 'text-[#B84A39]'
-                                  : dayOfWeek === 6
-                                  ? 'text-[#28507A]'
-                                  : 'text-[#111111]'
-                              }`}
-                            >
-                              {day}
-                            </span>
-                            {hasDiary && (
-                              <span className="w-4 h-4 rounded-full bg-[#EFECE6] text-[#5E2C1A] flex items-center justify-center text-[9px] shrink-0">
-                                ✒
-                              </span>
-                            )}
-                          </div>
-                          <span className="opacity-0 group-hover:opacity-100 transition-opacity w-5 h-5 rounded-full bg-[#B9D1DF]/45 flex items-center justify-center text-[#111111] text-[11px] shrink-0">
-                            +
-                          </span>
-                        </div>
+                        +
+                      </span>
+                    </div>
 
                         <div className="flex-1 space-y-1 overflow-y-auto max-h-[86px]">
                           {cellNotes.map((note) => {
@@ -2263,7 +2670,7 @@
                                         e.stopPropagation();
                                         handleAssignQuestDate(q.id, null);
                                       }}
-                                      className="opacity-60 hover:opacity-100 text-[9px] shrink-0"
+                                      className="opacity-60 hover:opacity-100 shrink-0 text-[9px]"
                                     >
                                       ✕
                                     </button>
@@ -2294,11 +2701,22 @@
 
           {/* MODAL 1: 폴더 관리 */}
           {isFolderModalOpen && (
-            <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4" onClick={() => setIsFolderModalOpen(false)}>
-              <div className="bg-[#FAFAFA] border border-black/10 rounded-[28px] max-w-md w-full p-6 shadow-2xl space-y-5" onClick={(e) => e.stopPropagation()}>
+            <div
+              className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
+              onClick={() => setIsFolderModalOpen(false)}
+            >
+              <div
+                className="bg-[#FAFAFA] border border-black/10 rounded-[28px] max-w-md w-full p-6 shadow-2xl space-y-5 text-[#111111]"
+                onClick={(e) => e.stopPropagation()}
+              >
                 <div className="flex items-center justify-between border-b border-black/8 pb-3">
                   <h3 className="text-base font-bold text-[#111111]">폴더 관리</h3>
-                  <button onClick={() => setIsFolderModalOpen(false)} className="w-8 h-8 rounded-full bg-[#EFECE6] flex items-center justify-center text-[#111111]">✕</button>
+                  <button
+                    onClick={() => setIsFolderModalOpen(false)}
+                    className="w-8 h-8 rounded-full bg-[#EFECE6] flex items-center justify-center text-[#111111] text-xs"
+                  >
+                    ✕
+                  </button>
                 </div>
 
                 <form onSubmit={handleCreateFolder} className="space-y-3">
@@ -2316,13 +2734,20 @@
                           type="button"
                           key={c.id}
                           onClick={() => setNewFolderColor(c.id)}
-                          className={`px-2.5 py-1 rounded-full text-[10px] font-medium border transition-all ${c.badge} ${newFolderColor === c.id ? 'ring-2 ring-[#111111]' : 'opacity-65'}`}
+                          className={`px-2.5 py-1 rounded-full text-[10px] font-medium border transition-all ${c.badge} ${
+                            newFolderColor === c.id ? 'ring-2 ring-[#111111]' : 'opacity-65'
+                          }`}
                         >
                           {c.label}
                         </button>
                       ))}
                     </div>
-                    <button type="submit" className="px-4 py-1.5 rounded-full bg-[#111111] text-white text-xs font-medium">추가</button>
+                    <button
+                      type="submit"
+                      className="px-4 py-1.5 rounded-full bg-[#111111] text-white text-xs font-medium"
+                    >
+                      추가
+                    </button>
                   </div>
                 </form>
 
@@ -2331,13 +2756,23 @@
                     const cfg = getFolderColorConfig(f.color);
                     const qCount = quests.filter((q) => q.folderId === f.id).length;
                     return (
-                      <div key={f.id} className="flex items-center justify-between bg-white border border-black/8 rounded-2xl px-3.5 py-2.5">
+                      <div
+                        key={f.id}
+                        className="flex items-center justify-between bg-white border border-black/8 rounded-2xl px-3.5 py-2.5"
+                      >
                         <div className="flex items-center gap-2">
-                          <span className={`px-2.5 py-0.5 rounded-full text-xs font-medium border ${cfg.badge}`}>{f.name}</span>
+                          <span className={`px-2.5 py-0.5 rounded-full text-xs font-medium border ${cfg.badge}`}>
+                            {f.name}
+                          </span>
                           <span className="text-[11px] text-[#888888]">{qCount}개 항목</span>
                         </div>
                         {folders.length > 1 && (
-                          <button onClick={() => handleDeleteFolder(f.id)} className="text-[#AAAAAA] hover:text-[#D9383A] px-1 text-xs">✕</button>
+                          <button
+                            onClick={() => handleDeleteFolder(f.id)}
+                            className="text-[#AAAAAA] hover:text-[#D9383A] px-1 text-xs"
+                          >
+                            🗑
+                          </button>
                         )}
                       </div>
                     );
@@ -2349,14 +2784,27 @@
 
           {/* MODAL 2: 날짜 상세 모달 */}
           {activeDateModalKey && (
-            <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4" onClick={() => setActiveDateModalKey(null)}>
-              <div className="bg-[#FAFAFA] border border-black/10 rounded-[28px] max-w-md w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+            <div
+              className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
+              onClick={() => setActiveDateModalKey(null)}
+            >
+              <div
+                className="bg-[#FAFAFA] border border-black/10 rounded-[28px] max-w-md w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto text-[#111111]"
+                onClick={(e) => e.stopPropagation()}
+              >
                 <div className="flex items-center justify-between border-b border-black/8 pb-3">
                   <div>
                     <span className="text-[10px] font-mono text-[#888888]">DATE DETAIL</span>
-                    <h3 className="text-base font-bold text-[#111111]">{formatReadableDate(activeDateModalKey)}</h3>
+                    <h3 className="text-base font-bold text-[#111111]">
+                      {formatReadableDate(activeDateModalKey)}
+                    </h3>
                   </div>
-                  <button onClick={() => setActiveDateModalKey(null)} className="w-8 h-8 rounded-full bg-[#EFECE6] flex items-center justify-center text-[#111111]">✕</button>
+                  <button
+                    onClick={() => setActiveDateModalKey(null)}
+                    className="w-8 h-8 rounded-full bg-[#EFECE6] flex items-center justify-center text-[#111111] text-xs"
+                  >
+                    ✕
+                  </button>
                 </div>
 
                 <div className="space-y-2">
@@ -2364,15 +2812,30 @@
                   {quests.filter((q) => q.assignedDate === activeDateModalKey).length === 0 ? (
                     <p className="text-xs text-[#999999]">배정된 퀘스트가 없습니다.</p>
                   ) : (
-                    quests.filter((q) => q.assignedDate === activeDateModalKey).map((q) => (
-                      <div key={q.id} className="flex items-center justify-between bg-white border border-black/8 rounded-2xl px-3.5 py-2 text-xs">
-                        <button onClick={() => handleToggleQuestComplete(q.id)} className="flex items-center gap-2 text-left flex-1 min-w-0">
-                          <span>{q.completed ? '●' : '○'}</span>
-                          <span className={`truncate ${q.completed ? 'line-through text-[#999999]' : 'text-[#111111] font-medium'}`}>{q.title}</span>
-                        </button>
-                        <button onClick={() => handleAssignQuestDate(q.id, null)} className="text-[11px] text-[#888888] hover:text-[#D9383A] ml-2 shrink-0">해제</button>
-                      </div>
-                    ))
+                    quests
+                      .filter((q) => q.assignedDate === activeDateModalKey)
+                      .map((q) => (
+                        <div
+                          key={q.id}
+                          className="flex items-center justify-between bg-white border border-black/8 rounded-2xl px-3.5 py-2 text-xs"
+                        >
+                          <button
+                            onClick={() => handleToggleQuestComplete(q.id)}
+                            className="flex items-center gap-2 text-left flex-1 min-w-0"
+                          >
+                            <span>{q.completed ? '☑' : '☐'}</span>
+                            <span className={`truncate ${q.completed ? 'line-through text-[#999999]' : 'text-[#111111] font-medium'}`}>
+                              {q.title}
+                            </span>
+                          </button>
+                          <button
+                            onClick={() => handleAssignQuestDate(q.id, null)}
+                            className="text-[11px] text-[#888888] hover:text-[#D9383A] ml-2 shrink-0"
+                          >
+                            해제
+                          </button>
+                        </div>
+                      ))
                   )}
                 </div>
 
@@ -2380,23 +2843,67 @@
                   <div className="text-[11px] font-semibold text-[#555555]">개인 일정 · 메모 추가</div>
                   <form onSubmit={handleAddDayNote} className="space-y-2">
                     <div className="flex gap-1.5">
-                      <button type="button" onClick={() => setNewNoteType('note')} className={`flex-1 py-1.5 rounded-full text-xs font-medium border ${newNoteType === 'note' ? 'bg-[#111111] text-white border-[#111111]' : 'bg-white border-black/15 text-[#555555]'}`}>📌 일반 일정</button>
-                      <button type="button" onClick={() => setNewNoteType('deadline')} className={`flex-1 py-1.5 rounded-full text-xs font-medium border ${newNoteType === 'deadline' ? 'bg-[#111111] text-white border-[#111111]' : 'bg-white border-black/15 text-[#555555]'}`}>🚩 중요 마감</button>
+                      <button
+                        type="button"
+                        onClick={() => setNewNoteType('note')}
+                        className={`flex-1 py-1.5 rounded-full text-xs font-medium border ${
+                          newNoteType === 'note'
+                            ? 'bg-[#111111] text-white border-[#111111]'
+                            : 'bg-white border-black/15 text-[#555555]'
+                        }`}
+                      >
+                        📌 일반 일정
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setNewNoteType('deadline')}
+                        className={`flex-1 py-1.5 rounded-full text-xs font-medium border ${
+                          newNoteType === 'deadline'
+                            ? 'bg-[#111111] text-white border-[#111111]'
+                            : 'bg-white border-black/15 text-[#555555]'
+                        }`}
+                      >
+                        🚩 중요 마감
+                      </button>
                     </div>
                     <div className="flex gap-2">
-                      <input type="text" value={newNoteText} onChange={(e) => setNewNoteText(e.target.value)} placeholder="일정이나 메모 입력..." className="flex-1 bg-white border border-black/15 rounded-full px-3.5 py-2 text-xs text-[#111111] focus:outline-none focus:border-black" />
-                      <button type="submit" className="px-4 py-2 rounded-full bg-[#111111] text-white text-xs font-medium">추가</button>
+                      <input
+                        type="text"
+                        value={newNoteText}
+                        onChange={(e) => setNewNoteText(e.target.value)}
+                        placeholder="일정이나 메모 입력..."
+                        className="flex-1 bg-white border border-black/15 rounded-full px-3.5 py-2 text-xs text-[#111111] focus:outline-none focus:border-black"
+                      />
+                      <button
+                        type="submit"
+                        className="px-4 py-2 rounded-full bg-[#111111] text-white text-xs font-medium"
+                      >
+                        추가
+                      </button>
                     </div>
                   </form>
 
                   <div className="space-y-1.5 pt-1">
                     {(dayNotes[activeDateModalKey] || []).map((n) => (
-                      <div key={n.id} className="flex items-center justify-between bg-white border border-black/8 rounded-2xl px-3.5 py-2 text-xs">
-                        <button onClick={() => handleToggleDayNote(activeDateModalKey, n.id)} className="flex items-center gap-2 text-left flex-1 min-w-0">
+                      <div
+                        key={n.id}
+                        className="flex items-center justify-between bg-white border border-black/8 rounded-2xl px-3.5 py-2 text-xs"
+                      >
+                        <button
+                          onClick={() => handleToggleDayNote(activeDateModalKey, n.id)}
+                          className="flex items-center gap-2 text-left flex-1 min-w-0"
+                        >
                           <span>{n.type === 'deadline' ? '🚩' : '📌'}</span>
-                          <span className={`truncate ${n.done ? 'line-through text-[#999999]' : 'text-[#111111]'}`}>{n.text}</span>
+                          <span className={`truncate ${n.done ? 'line-through text-[#999999]' : 'text-[#111111]'}`}>
+                            {n.text}
+                          </span>
                         </button>
-                        <button onClick={() => handleDeleteDayNote(activeDateModalKey, n.id)} className="text-[#AAAAAA] hover:text-[#D9383A] ml-2 text-xs">✕</button>
+                        <button
+                          onClick={() => handleDeleteDayNote(activeDateModalKey, n.id)}
+                          className="text-[#AAAAAA] hover:text-[#D9383A] ml-2 text-xs"
+                        >
+                          🗑
+                        </button>
                       </div>
                     ))}
                   </div>
@@ -2433,13 +2940,13 @@
               <div
                 className={`fixed inset-0 z-50 flex items-center justify-center p-4 transition-all duration-300 ease-out ${
                   isAssignPickerVisible
-                    ? 'bg-black/40 backdrop-blur-xs opacity-100'
-                    : 'bg-black/0 backdrop-blur-none opacity-0 pointer-events-none'
+                    ? 'bg-black/40 opacity-100'
+                    : 'bg-black/0 opacity-0 pointer-events-none'
                 }`}
                 onClick={closeAssignPicker}
               >
                 <div
-                  className={`bg-[#FAFAFA] border border-black/10 rounded-[28px] max-w-sm w-full p-6 shadow-2xl space-y-4 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  className={`bg-[#FAFAFA] border border-black/10 rounded-[28px] max-w-sm w-full p-6 shadow-2xl space-y-4 text-[#111111] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                     isAssignPickerVisible
                       ? 'opacity-100 scale-100 translate-y-0'
                       : 'opacity-0 scale-95 translate-y-3'
@@ -2449,20 +2956,55 @@
                   <div className="flex items-start justify-between gap-2 border-b border-black/8 pb-3">
                     <div className="min-w-0">
                       <span className="text-[10px] font-mono text-[#888888]">ASSIGN TO DATE</span>
-                      <h3 className="text-sm font-bold text-[#111111] truncate mt-0.5">{targetQuest.title}</h3>
+                      <h3 className="text-sm font-bold text-[#111111] truncate mt-0.5">
+                        {targetQuest.title}
+                      </h3>
                     </div>
-                    <button onClick={closeAssignPicker} className="w-8 h-8 rounded-full bg-[#EFECE6] flex items-center justify-center text-[#111111] shrink-0">✕</button>
+                    <button
+                      onClick={closeAssignPicker}
+                      className="w-8 h-8 rounded-full bg-[#EFECE6] flex items-center justify-center text-[#111111] text-xs shrink-0"
+                    >
+                      ✕
+                    </button>
                   </div>
 
                   <div className="flex items-center justify-between">
-                    <button type="button" onClick={() => setPickerYearMonth((prev) => prev.month === 0 ? { year: prev.year - 1, month: 11 } : { year: prev.year, month: prev.month - 1 })} className="w-7 h-7 rounded-full bg-[#EFECE6] hover:bg-[#111111] hover:text-white flex items-center justify-center text-xs transition-colors">◀</button>
-                    <span className="text-xs font-bold text-[#111111]">{pickerYearMonth.year}년 {pickerYearMonth.month + 1}월</span>
-                    <button type="button" onClick={() => setPickerYearMonth((prev) => prev.month === 11 ? { year: prev.year + 1, month: 0 } : { year: prev.year, month: prev.month + 1 })} className="w-7 h-7 rounded-full bg-[#EFECE6] hover:bg-[#111111] hover:text-white flex items-center justify-center text-xs transition-colors">▶</button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPickerYearMonth((prev) =>
+                          prev.month === 0
+                            ? { year: prev.year - 1, month: 11 }
+                            : { year: prev.year, month: prev.month - 1 }
+                        )
+                      }
+                      className="w-7 h-7 rounded-full bg-[#EFECE6] hover:bg-[#111111] hover:text-white flex items-center justify-center text-xs transition-colors"
+                    >
+                      ◀
+                    </button>
+                    <span className="text-xs font-bold text-[#111111]">
+                      {pickerYearMonth.year}년 {pickerYearMonth.month + 1}월
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPickerYearMonth((prev) =>
+                          prev.month === 11
+                            ? { year: prev.year + 1, month: 0 }
+                            : { year: prev.year, month: prev.month + 1 }
+                        )
+                      }
+                      className="w-7 h-7 rounded-full bg-[#EFECE6] hover:bg-[#111111] hover:text-white flex items-center justify-center text-xs transition-colors"
+                    >
+                      ▶
+                    </button>
                   </div>
 
                   <div className="grid grid-cols-7 gap-1 text-center">
                     {['일', '월', '화', '수', '목', '금', '토'].map((w) => (
-                      <div key={w} className="text-[10px] font-semibold text-[#888888] py-1">{w}</div>
+                      <div key={w} className="text-[10px] font-semibold text-[#888888] py-1">
+                        {w}
+                      </div>
                     ))}
                     {pickerCells.map((d, i) => {
                       if (d === null) return <div key={`pb-${i}`} />;
@@ -2475,11 +3017,18 @@
                           type="button"
                           onClick={() => {
                             handleAssignQuestDate(targetQuest.id, dKey);
-                            setViewDate({ year: pickerYearMonth.year, month: pickerYearMonth.month });
+                            setViewDate({
+                              year: pickerYearMonth.year,
+                              month: pickerYearMonth.month
+                            });
                             closeAssignPicker();
                           }}
                           className={`h-8 rounded-full text-xs font-medium transition-all ${
-                            isAssignedHere ? 'bg-[#111111] text-white font-bold' : isTodayCell ? 'bg-[#EFECE6] text-[#111111] ring-1 ring-[#111111]' : 'hover:bg-[#EFECE6] text-[#111111]'
+                            isAssignedHere
+                              ? 'bg-[#111111] text-white font-bold'
+                              : isTodayCell
+                              ? 'bg-[#EFECE6] text-[#111111] ring-1 ring-[#111111]'
+                              : 'hover:bg-[#EFECE6] text-[#111111]'
                           }`}
                         >
                           {d}
@@ -2507,36 +3056,74 @@
 
           {/* MODAL 4: 백업 / 복원 & 초기화 */}
           {isResetModalOpen && (
-            <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4" onClick={() => setIsResetModalOpen(false)}>
-              <div className="bg-[#FAFAFA] border border-black/10 rounded-[28px] max-w-sm w-full p-6 shadow-2xl space-y-4" onClick={(e) => e.stopPropagation()}>
+            <div
+              className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
+              onClick={() => setIsResetModalOpen(false)}
+            >
+              <div
+                className="bg-[#FAFAFA] border border-black/10 rounded-[28px] max-w-sm w-full p-6 shadow-2xl space-y-4 text-[#111111]"
+                onClick={(e) => e.stopPropagation()}
+              >
                 <h3 className="text-base font-bold text-[#111111]">데이터 백업 및 초기화</h3>
-                <p className="text-xs text-[#666666] leading-relaxed">작성한 퀘스트와 일기를 파일로 백업하거나, 보드를 초기화할 수 있습니다.</p>
+                <p className="text-xs text-[#666666] leading-relaxed">
+                  작성한 퀘스트와 일기를 파일로 백업하거나, 보드를 초기화할 수 있습니다.
+                </p>
 
                 <div className="space-y-2 pb-3 border-b border-black/8">
-                  <button type="button" onClick={handleExportBackup} className="w-full py-2.5 px-4 rounded-full bg-[#EFECE6] hover:bg-[#E2DDD4] text-[#111111] text-xs font-medium transition-colors flex items-center justify-between">
-                    <span>↓ 기록 백업 파일 저장 (.json)</span>
+                  <button
+                    type="button"
+                    onClick={handleExportBackup}
+                    className="w-full py-2.5 px-4 rounded-full bg-[#EFECE6] hover:bg-[#E2DDD4] text-[#111111] text-xs font-medium transition-colors flex items-center justify-between"
+                  >
+                    <span>⬇ 기록 백업 파일 저장 (.json)</span>
                     <span className="text-[10px] opacity-65">내보내기</span>
                   </button>
-                  <button type="button" onClick={() => backupFileInputRef.current?.click()} className="w-full py-2.5 px-4 rounded-full bg-white border border-black/15 hover:border-black text-[#111111] text-xs font-medium transition-colors flex items-center justify-between">
-                    <span>↑ 백업 파일 불러오기</span>
+
+                  <button
+                    type="button"
+                    onClick={() => backupFileInputRef.current?.click()}
+                    className="w-full py-2.5 px-4 rounded-full bg-white border border-black/15 hover:border-black text-[#111111] text-xs font-medium transition-colors flex items-center justify-between"
+                  >
+                    <span>⬆ 백업 파일 불러오기</span>
                     <span className="text-[10px] opacity-65">가져오기</span>
                   </button>
-                  <input ref={backupFileInputRef} type="file" accept=".json,application/json" onChange={handleImportBackup} className="hidden" />
-                  {backupNotice && <p className="text-[11px] font-medium text-[#28507A] px-2 pt-0.5">{backupNotice}</p>}
+                  <input
+                    ref={backupFileInputRef}
+                    type="file"
+                    accept=".json,application/json"
+                    onChange={handleImportBackup}
+                    className="hidden"
+                  />
+                  {backupNotice && (
+                    <p className="text-[11px] font-medium text-[#28507A] px-2 pt-0.5">
+                      {backupNotice}
+                    </p>
+                  )}
                 </div>
 
                 <div className="space-y-2">
-                  <button onClick={handleClearAllToBlank} className="w-full py-2.5 px-4 rounded-full bg-[#111111] hover:bg-[#333333] text-white text-xs font-medium transition-colors flex items-center justify-between">
+                  <button
+                    onClick={handleClearAllToBlank}
+                    className="w-full py-2.5 px-4 rounded-full bg-[#111111] hover:bg-[#333333] text-white text-xs font-medium transition-colors flex items-center justify-between"
+                  >
                     <span>빈 보드로 새로 시작하기</span>
                     <span className="text-[10px] opacity-70">전체 비우기</span>
                   </button>
-                  <button onClick={handleResetToSample} className="w-full py-2.5 px-4 rounded-full bg-white border border-black/15 hover:border-black text-[#111111] text-xs font-medium transition-colors flex items-center justify-between">
+                  <button
+                    onClick={handleResetToSample}
+                    className="w-full py-2.5 px-4 rounded-full bg-white border border-black/15 hover:border-black text-[#111111] text-xs font-medium transition-colors flex items-center justify-between"
+                  >
                     <span>기본 예시로 되돌리기</span>
                     <span className="text-[10px] opacity-60">예시 복원</span>
                   </button>
                 </div>
                 <div className="flex justify-end pt-1">
-                  <button onClick={() => setIsResetModalOpen(false)} className="px-4 py-1.5 rounded-full text-xs font-medium text-[#666666]">닫기</button>
+                  <button
+                    onClick={() => setIsResetModalOpen(false)}
+                    className="px-4 py-1.5 rounded-full text-xs font-medium text-[#666666]"
+                  >
+                    닫기
+                  </button>
                 </div>
               </div>
             </div>
@@ -2544,22 +3131,39 @@
 
           {/* MODAL 5: 지난 일기 모아보기 */}
           {isDiaryArchiveOpen && (
-            <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4" onClick={() => setIsDiaryArchiveOpen(false)}>
-              <div className="bg-[#FAFAFA] border border-black/10 rounded-[28px] max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[85vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
+            <div
+              className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
+              onClick={() => setIsDiaryArchiveOpen(false)}
+            >
+              <div
+                className="bg-[#FAFAFA] border border-black/10 rounded-[28px] max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[85vh] flex flex-col text-[#111111]"
+                onClick={(e) => e.stopPropagation()}
+              >
                 <div className="flex items-center justify-between border-b border-black/8 pb-3 shrink-0">
                   <div>
                     <span className="text-[10px] font-mono text-[#888888]">DAILY NOTE ARCHIVE</span>
-                    <h3 className="text-base font-bold text-[#111111]">저장된 일기 모아보기 ({savedDiaryEntries.length})</h3>
+                    <h3 className="text-base font-bold text-[#111111]">
+                      저장된 일기 모아보기 ({savedDiaryEntries.length})
+                    </h3>
                   </div>
-                  <button onClick={() => setIsDiaryArchiveOpen(false)} className="w-8 h-8 rounded-full bg-[#EFECE6] flex items-center justify-center text-[#111111]">✕</button>
+                  <button
+                    onClick={() => setIsDiaryArchiveOpen(false)}
+                    className="w-8 h-8 rounded-full bg-[#EFECE6] flex items-center justify-center text-[#111111] text-xs"
+                  >
+                    ✕
+                  </button>
                 </div>
 
                 <div className="flex-1 overflow-y-auto space-y-2.5 pr-1">
                   {savedDiaryEntries.length === 0 ? (
                     <div className="bg-[#F2EFEA] rounded-2xl p-8 text-center space-y-2">
                       <CupQuokkaAccent />
-                      <p className="text-xs font-semibold text-[#111111]">아직 작성된 일기가 없어요</p>
-                      <p className="text-[11px] text-[#777777]">오늘의 짧은 일기 칸이나 달력 날짜를 눌러 기록을 남겨보세요.</p>
+                      <p className="text-xs font-semibold text-[#111111]">
+                        아직 작성된 일기가 없어요
+                      </p>
+                      <p className="text-[11px] text-[#777777]">
+                        오늘의 짧은 일기 칸이나 달력 날짜를 눌러 기록을 남겨보세요.
+                      </p>
                     </div>
                   ) : (
                     savedDiaryEntries.map(([dateKey, text]) => (
@@ -2572,10 +3176,14 @@
                         className="bg-white hover:bg-[#F5F2EC] border border-black/8 rounded-2xl p-4 cursor-pointer transition-colors space-y-1.5"
                       >
                         <div className="flex items-center justify-between">
-                          <span className="text-xs font-bold text-[#111111]">{formatReadableDate(dateKey)}</span>
+                          <span className="text-xs font-bold text-[#111111]">
+                            {formatReadableDate(dateKey)}
+                          </span>
                           <span className="text-[10px] text-[#888888]">클릭해서 수정 →</span>
                         </div>
-                        <p className="text-xs text-[#444444] whitespace-pre-wrap leading-relaxed">{text}</p>
+                        <p className="text-xs text-[#444444] whitespace-pre-wrap leading-relaxed">
+                          {text}
+                        </p>
                       </div>
                     ))
                   )}
@@ -2588,14 +3196,14 @@
           <div
             className={`fixed inset-0 z-50 transition-all duration-400 ${
               isSecretDrawerOpen
-                ? 'bg-black/35 backdrop-blur-xs opacity-100 pointer-events-auto'
-                : 'bg-black/0 backdrop-blur-none opacity-0 pointer-events-none'
+                ? 'bg-black/35 opacity-100 pointer-events-auto'
+                : 'bg-black/0 opacity-0 pointer-events-none'
             }`}
             onClick={() => setIsSecretDrawerOpen(false)}
           >
             <aside
               onClick={(e) => e.stopPropagation()}
-              className={`fixed top-0 left-0 bottom-0 w-full max-w-sm bg-[#FAF8F4] border-r border-black/10 shadow-2xl p-6 flex flex-col justify-between transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              className={`fixed top-0 left-0 bottom-0 w-full max-w-sm bg-[#FAF8F4] border-r border-black/10 shadow-2xl p-6 flex flex-col justify-between text-[#111111] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                 isSecretDrawerOpen ? 'translate-x-0' : '-translate-x-full'
               }`}
             >
@@ -2605,9 +3213,8 @@
                     <span className="text-[10px] font-mono text-[#888888] tracking-widest">
                       SYSTEM · EMPTY NODE
                     </span>
-                    <h3 className="text-base font-bold text-[#111111] flex items-center gap-1.5 mt-0.5">
-                      <span>🔒</span>
-                      <span>{isSecretUnlocked ? '나만의 비밀 목표' : '빈 페이지 (404)'}</span>
+                    <h3 className="text-base font-bold text-[#111111] mt-0.5">
+                      {isSecretUnlocked ? '🔒 나만의 비밀 목표' : '빈 페이지 (404)'}
                     </h3>
                   </div>
                   <div className="flex items-center gap-1.5">
@@ -2623,7 +3230,7 @@
                     <button
                       type="button"
                       onClick={() => setIsSecretDrawerOpen(false)}
-                      className="w-8 h-8 rounded-full bg-[#EFECE6] flex items-center justify-center text-[#111111]"
+                      className="w-8 h-8 rounded-full bg-[#EFECE6] flex items-center justify-center text-[#111111] text-xs"
                     >
                       ✕
                     </button>
@@ -2643,19 +3250,16 @@
                       ← 원래 화면으로 돌아가기
                     </button>
                     <div className="pt-4 border-t border-black/5 space-y-2.5">
-                      <div className="relative flex items-center">
-                        <span className="text-xs text-[#7A8894] absolute left-3.5">🔑</span>
-                        <input
-                          type="text"
-                          value={secretPasswordInput}
-                          onChange={(e) => {
-                            setSecretPasswordError('');
-                            setSecretPasswordInput(e.target.value);
-                          }}
-                          placeholder="관리자 확인 코드"
-                          className="w-full bg-white border border-black/15 rounded-full pl-10 pr-4 py-2 text-xs text-[#111111] placeholder-[#9AA8B5] focus:outline-none focus:border-[#111111]"
-                        />
-                      </div>
+                      <input
+                        type="text"
+                        value={secretPasswordInput}
+                        onChange={(e) => {
+                          setSecretPasswordError('');
+                          setSecretPasswordInput(e.target.value);
+                        }}
+                        placeholder="관리자 확인 코드"
+                        className="w-full bg-white border border-black/15 rounded-full px-4 py-2 text-xs text-[#111111] placeholder-[#9AA8B5] focus:outline-none focus:border-[#111111]"
+                      />
                       {secretPasswordError && (
                         <p className="text-[11px] font-medium text-[#C85334] px-2">
                           {secretPasswordError}
@@ -2729,9 +3333,7 @@
                                   onClick={() => handleToggleSecretGoal(goal.id)}
                                   className="flex items-center gap-2 text-left flex-1 min-w-0"
                                 >
-                                  <span className="text-sm text-[#111111] shrink-0">
-                                    {goal.done ? '●' : '○'}
-                                  </span>
+                                  <span>{goal.done ? '☑' : '☐'}</span>
                                   <span
                                     className={`text-xs leading-snug break-keep ${
                                       goal.done
@@ -2750,16 +3352,16 @@
                                       setEditingSecretGoalId(goal.id);
                                       setEditingSecretGoalText(goal.text);
                                     }}
-                                    className="px-1 text-[#9AA8B5] hover:text-[#111111] text-xs"
+                                    className="p-1 text-[#9AA8B5] hover:text-[#111111] text-xs"
                                   >
                                     ✎
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => handleDeleteSecretGoal(goal.id)}
-                                    className="px-1 text-[#9AA8B5] hover:text-[#D9383A] text-xs"
+                                    className="p-1 text-[#9AA8B5] hover:text-[#D9383A] text-xs"
                                   >
-                                    ✕
+                                    🗑
                                   </button>
                                 </div>
                               </>
