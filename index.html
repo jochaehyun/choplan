@@ -758,7 +758,7 @@
     // Supabase 클라우드 실시간 동기화 설정
     const SUPABASE_REST_URL = 'https://vmhuxamfxqktsdagfmjq.supabase.co/rest/v1';
     const SUPABASE_API_KEY = 'sb_publishable_QYoG7eOHUhvyBwwnJSZGdQ_a6Uop1V0';
-    const SUPABASE_TABLE = 'quokka_archive_sync';
+    const SUPABASE_TABLE = 'quokka_archives';
     const SUPABASE_DOC_ID = 'main_quokka_vault';
 
     async function fetchCloudArchiveState() {
@@ -3922,13 +3922,14 @@
                         Supabase SQL Editor에서 아래 쿼리를 한 번 실행하면 모든 기기에서 동기화됩니다:
                       </p>
                       <pre className="bg-[#F4F2ED] p-2.5 rounded-xl text-[10px] font-mono overflow-x-auto text-[#111111] select-all">
-{`create table if not exists public.quokka_archive_sync (
+{`create table if not exists public.quokka_archives (
   id text primary key,
   payload jsonb not null,
   updated_at timestamptz default now()
 );
-alter table public.quokka_archive_sync enable row level security;
-create policy "allow_anon_all" on public.quokka_archive_sync
+alter table public.quokka_archives enable row level security;
+drop policy if exists "Allow full access to quokka_archives" on public.quokka_archives;
+create policy "Allow full access to quokka_archives" on public.quokka_archives
   for all using (true) with check (true);`}
                       </pre>
                     </div>
