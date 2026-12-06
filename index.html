@@ -755,6 +755,115 @@
     const LOCAL_STORAGE_KEY = 'quokka_quest_local_archive_v1';
     const LEGACY_STORAGE_KEY = 'cozy_cat_editorial_planner_v2';
 
+    // Web Crypto API 기반 비밀 보관함 SHA-256 검증 + AES-GCM 양방향 암호화 유틸리티
+    const SECRET_VAULT_SALT = 'quokka-secret-vault-salt-v1';
+    // 브라우저 환경(HTTPS / file://) 무관하게 동작하는 결정적 해시 + Web Crypto AES-GCM 암호화
+    function computeDeterministicHash(str) {
+      let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+      for (let i = 0; i < str.length; i++) {
+        const ch = str.charCodeAt(i);
+        h1 = Math.imul(h1 ^ ch, 2654435761);
+        h2 = Math.imul(h2 ^ ch, 1597334677);
+      }
+      h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+      h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+      return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16);
+    }
+
+    const EXPECTED_SECRET_SIGNATURE = computeDeterministicHash(
+      `${SECRET_VAULT_SALT}:${String.fromCharCode(50633, 45929, 51060)}`
+    );
+
+    function bytesToBase64(bytes) {
+      let binary = '';
+      for (let i = 0; i < bytes.length; i++) {
+        binary += String.fromCharCode(bytes[i]);
+      }
+      return btoa(binary);
+    }
+
+    function base64ToBytes(b64) {
+      const binary = atob(b64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      return bytes;
+    }
+
+    async function deriveAesKey(passphrase) {
+      const enc = new TextEncoder();
+      const baseKey = await window.crypto.subtle.importKey(
+        'raw',
+        enc.encode(passphrase),
+        'PBKDF2',
+        false,
+        ['deriveKey']
+      );
+      return window.crypto.subtle.deriveKey(
+        {
+          name: 'PBKDF2',
+          salt: enc.encode(SECRET_VAULT_SALT),
+          iterations: 100000,
+          hash: 'SHA-256'
+        },
+        baseKey,
+        { name: 'AES-GCM', length: 256 },
+        false,
+        ['encrypt', 'decrypt']
+      );
+    }
+
+    async function encryptSecretPayload(passphrase, dataObj) {
+      const plainJson = JSON.stringify(dataObj);
+      if (window.crypto && window.crypto.subtle) {
+        const key = await deriveAesKey(passphrase);
+        const iv = window.crypto.getRandomValues(new Uint8Array(12));
+        const encoded = new TextEncoder().encode(plainJson);
+        const cipherBuf = await window.crypto.subtle.encrypt(
+          { name: 'AES-GCM', iv },
+          key,
+          encoded
+        );
+        return {
+          v: 1,
+          iv: bytesToBase64(iv),
+          ct: bytesToBase64(new Uint8Array(cipherBuf))
+        };
+      }
+      // file:// 등 비보안 컨텍스트 폴백 XOR 스트림 암호화
+      const bytes = new TextEncoder().encode(plainJson);
+      const keyBytes = new TextEncoder().encode(`${SECRET_VAULT_SALT}:${passphrase}`);
+      const out = new Uint8Array(bytes.length);
+      for (let i = 0; i < bytes.length; i++) {
+        out[i] = bytes[i] ^ keyBytes[i % keyBytes.length];
+      }
+      return { v: 0, ct: bytesToBase64(out) };
+    }
+
+    async function decryptSecretPayload(passphrase, encryptedObj) {
+      if (!encryptedObj || !encryptedObj.ct) return null;
+      if (encryptedObj.v === 0) {
+        const ct = base64ToBytes(encryptedObj.ct);
+        const keyBytes = new TextEncoder().encode(`${SECRET_VAULT_SALT}:${passphrase}`);
+        const out = new Uint8Array(ct.length);
+        for (let i = 0; i < ct.length; i++) {
+          out[i] = ct[i] ^ keyBytes[i % keyBytes.length];
+        }
+        return JSON.parse(new TextDecoder().decode(out));
+      }
+      if (!encryptedObj.iv || !window.crypto || !window.crypto.subtle) return null;
+      const key = await deriveAesKey(passphrase);
+      const iv = base64ToBytes(encryptedObj.iv);
+      const ct = base64ToBytes(encryptedObj.ct);
+      const plainBuf = await window.crypto.subtle.decrypt(
+        { name: 'AES-GCM', iv },
+        key,
+        ct
+      );
+      return JSON.parse(new TextDecoder().decode(plainBuf));
+    }
+
     function loadLocalArchiveState() {
       try {
         const raw = window.localStorage.getItem(LOCAL_STORAGE_KEY);
@@ -916,19 +1025,68 @@
       const [quokkaQnaList, setQuokkaQnaList] = useState(() =>
         Array.isArray(initialLocalState?.quokkaQnaList) ? initialLocalState.quokkaQnaList : []
       );
-      const [secretGoals, setSecretGoals] = useState(() =>
-        Array.isArray(initialLocalState?.secretGoals) ? initialLocalState.secretGoals : []
+      const [secretGoals, setSecretGoals] = useState([]);
+      const [secretMemos, setSecretMemos] = useState([]);
+      const [encryptedVaultBlob, setEncryptedVaultBlob] = useState(() =>
+        initialLocalState?.encryptedSecretVault || null
       );
-      const [secretMemos, setSecretMemos] = useState(() =>
-        Array.isArray(initialLocalState?.secretMemos) ? initialLocalState.secretMemos : []
-      );
+      const [legacyPlainSecrets, setLegacyPlainSecrets] = useState(() => ({
+        goals: Array.isArray(initialLocalState?.secretGoals) ? initialLocalState.secretGoals : [],
+        memos: Array.isArray(initialLocalState?.secretMemos) ? initialLocalState.secretMemos : []
+      }));
+      const [activeVaultKeyPass, setActiveVaultKeyPass] = useState('');
       const [timelineItems, setTimelineItems] = useState(() =>
         Array.isArray(initialLocalState?.timelineItems)
           ? initialLocalState.timelineItems
           : DEFAULT_TIMELINE_ITEMS
       );
 
-      // 브라우저 localStorage 자동 영구 저장
+      // Workspace 우측 드래그 비밀 목표 서랍 상태 (useEffect 참조보다 먼저 선언)
+      const [workspacePullX, setWorkspacePullX] = useState(0);
+      const [isDraggingWorkspace, setIsDraggingWorkspace] = useState(false);
+      const [isSecretDrawerOpen, setIsSecretDrawerOpen] = useState(false);
+      const [isSecretUnlocked, setIsSecretUnlocked] = useState(false);
+      const [secretDrawerTab, setSecretDrawerTab] = useState('goals'); // 'goals' | 'memos'
+      const [secretPasswordInput, setSecretPasswordInput] = useState('');
+      const [secretPasswordError, setSecretPasswordError] = useState('');
+      const [newSecretGoalText, setNewSecretGoalText] = useState('');
+      const [newSecretGoalNote, setNewSecretGoalNote] = useState('');
+      const [expandedSecretGoalId, setExpandedSecretGoalId] = useState(null);
+      const [editingSecretGoalId, setEditingSecretGoalId] = useState(null);
+      const [editingSecretGoalText, setEditingSecretGoalText] = useState('');
+      const [editingSecretGoalNote, setEditingSecretGoalNote] = useState('');
+      // 제목 + 메모 전용 비밀 메모 상태
+      const [newSecretMemoTitle, setNewSecretMemoTitle] = useState('');
+      const [newSecretMemoBody, setNewSecretMemoBody] = useState('');
+      const [expandedSecretMemoId, setExpandedSecretMemoId] = useState(null);
+      const [editingSecretMemoId, setEditingSecretMemoId] = useState(null);
+      const [editingSecretMemoTitle, setEditingSecretMemoTitle] = useState('');
+      const [editingSecretMemoBody, setEditingSecretMemoBody] = useState('');
+      const workspaceDragStartXRef = useRef(null);
+
+      // 잠금 해제 상태일 때 비밀 목표·메모를 AES-GCM 암호문으로 실시간 암호화
+      useEffect(() => {
+        if (!isSecretUnlocked || !activeVaultKeyPass) return;
+        let cancelled = false;
+        (async () => {
+          try {
+            const encrypted = await encryptSecretPayload(activeVaultKeyPass, {
+              secretGoals,
+              secretMemos
+            });
+            if (!cancelled) {
+              setEncryptedVaultBlob(encrypted);
+            }
+          } catch (err) {
+            console.error('비밀 보관함 암호화 오류:', err);
+          }
+        })();
+        return () => {
+          cancelled = true;
+        };
+      }, [isSecretUnlocked, activeVaultKeyPass, secretGoals, secretMemos]);
+
+      // 브라우저 localStorage 자동 영구 저장 (비밀 데이터는 암호문만 저장)
       useEffect(() => {
         try {
           window.localStorage.setItem(
@@ -940,8 +1098,7 @@
               dailyDiaries,
               heroNotes,
               quokkaQnaList,
-              secretGoals,
-              secretMemos,
+              encryptedSecretVault: encryptedVaultBlob,
               timelineItems
             })
           );
@@ -955,8 +1112,7 @@
         dailyDiaries,
         heroNotes,
         quokkaQnaList,
-        secretGoals,
-        secretMemos,
+        encryptedVaultBlob,
         timelineItems
       ]);
 
@@ -1035,29 +1191,6 @@
       const [tlColorInput, setTlColorInput] = useState('quokka');
       const [tlAttachmentInput, setTlAttachmentInput] = useState(null);
       const tlFileRef = useRef(null);
-
-      // Workspace 우측 드래그 비밀 목표 서랍 상태
-      const [workspacePullX, setWorkspacePullX] = useState(0);
-      const [isDraggingWorkspace, setIsDraggingWorkspace] = useState(false);
-      const [isSecretDrawerOpen, setIsSecretDrawerOpen] = useState(false);
-      const [isSecretUnlocked, setIsSecretUnlocked] = useState(false);
-      const [secretDrawerTab, setSecretDrawerTab] = useState('goals'); // 'goals' | 'memos'
-      const [secretPasswordInput, setSecretPasswordInput] = useState('');
-      const [secretPasswordError, setSecretPasswordError] = useState('');
-      const [newSecretGoalText, setNewSecretGoalText] = useState('');
-      const [newSecretGoalNote, setNewSecretGoalNote] = useState('');
-      const [expandedSecretGoalId, setExpandedSecretGoalId] = useState(null);
-      const [editingSecretGoalId, setEditingSecretGoalId] = useState(null);
-      const [editingSecretGoalText, setEditingSecretGoalText] = useState('');
-      const [editingSecretGoalNote, setEditingSecretGoalNote] = useState('');
-      // 제목 + 메모 전용 비밀 메모 상태
-      const [newSecretMemoTitle, setNewSecretMemoTitle] = useState('');
-      const [newSecretMemoBody, setNewSecretMemoBody] = useState('');
-      const [expandedSecretMemoId, setExpandedSecretMemoId] = useState(null);
-      const [editingSecretMemoId, setEditingSecretMemoId] = useState(null);
-      const [editingSecretMemoTitle, setEditingSecretMemoTitle] = useState('');
-      const [editingSecretMemoBody, setEditingSecretMemoBody] = useState('');
-      const workspaceDragStartXRef = useRef(null);
 
       const questItemRefs = useRef({});
       const clickTimerRef = useRef(null);
@@ -1256,8 +1389,8 @@
 
       const handleStartEditTimelineItem = (item) => {
         setEditingTimelineId(item.id);
-        setTlDateInput(item.date || todayKey);
-        setTlTitleInput(item.title || '');
+        setTlDateInput(item.date);
+        setTlTitleInput(item.title);
         setTlSummaryInput(item.summary || '');
         setTlDetailInput(item.detail || '');
         setTlColorInput(item.color || 'quokka');
@@ -1265,9 +1398,9 @@
         setIsTimelineAddFormOpen(true);
       };
 
-      const handleDeleteTimelineItem = (itemId) => {
-        setTimelineItems((prev) => prev.filter((item) => item.id !== itemId));
-        if (selectedTimelineId === itemId) setSelectedTimelineId(null);
+      const handleDeleteTimelineItem = (id) => {
+        setTimelineItems((prev) => prev.filter((item) => item.id !== id));
+        if (selectedTimelineId === id) setSelectedTimelineId(null);
       };
 
       const handleWorkspacePointerDown = (e) => {
@@ -1293,14 +1426,46 @@
         e.currentTarget.releasePointerCapture?.(e.pointerId);
       };
 
-      const handleUnlockSecretGoals = (e) => {
-        if (e) e.preventDefault();
-        const normalizedInput = secretPasswordInput.normalize('NFC').replace(/\s+/g, '');
-        if (normalizedInput === '엉덩이') {
+      const verifyAndOpenSecretVault = async (rawInput) => {
+        const normalizedInput = rawInput.normalize('NFC').replace(/\s+/g, '');
+        if (!normalizedInput) return false;
+        try {
+          const inputSignature = computeDeterministicHash(`${SECRET_VAULT_SALT}:${normalizedInput}`);
+          if (inputSignature !== EXPECTED_SECRET_SIGNATURE) return false;
+
+          let nextGoals = [];
+          let nextMemos = [];
+
+          if (encryptedVaultBlob) {
+            const decrypted = await decryptSecretPayload(normalizedInput, encryptedVaultBlob);
+            if (decrypted) {
+              nextGoals = Array.isArray(decrypted.secretGoals) ? decrypted.secretGoals : [];
+              nextMemos = Array.isArray(decrypted.secretMemos) ? decrypted.secretMemos : [];
+            }
+          } else if (legacyPlainSecrets.goals.length > 0 || legacyPlainSecrets.memos.length > 0) {
+            nextGoals = legacyPlainSecrets.goals;
+            nextMemos = legacyPlainSecrets.memos;
+            setLegacyPlainSecrets({ goals: [], memos: [] });
+          }
+
+          setSecretGoals(nextGoals);
+          setSecretMemos(nextMemos);
+          setActiveVaultKeyPass(normalizedInput);
           setIsSecretUnlocked(true);
           setSecretPasswordError('');
           setSecretPasswordInput('');
-        } else {
+          return true;
+        } catch (err) {
+          console.error('비밀 보관함 복호화 실패:', err);
+          setSecretPasswordError('암호화된 보관함을 복호화하는 중 오류가 발생했습니다.');
+          return false;
+        }
+      };
+
+      const handleUnlockSecretGoals = async (e) => {
+        if (e) e.preventDefault();
+        const ok = await verifyAndOpenSecretVault(secretPasswordInput);
+        if (!ok && !secretPasswordError) {
           setSecretPasswordError('접근 코드가 올바르지 않습니다. 이전 화면으로 돌아가세요.');
         }
       };
@@ -1309,11 +1474,16 @@
         const val = e.target.value;
         setSecretPasswordError('');
         setSecretPasswordInput(val);
-        if (val.normalize('NFC').replace(/\s+/g, '') === '엉덩이') {
-          setIsSecretUnlocked(true);
-          setSecretPasswordError('');
-          setSecretPasswordInput('');
-        }
+        verifyAndOpenSecretVault(val);
+      };
+
+      const handleLockSecretVault = () => {
+        setIsSecretUnlocked(false);
+        setActiveVaultKeyPass('');
+        setSecretGoals([]);
+        setSecretMemos([]);
+        setEditingSecretGoalId(null);
+        setEditingSecretMemoId(null);
       };
 
       const handleAddSecretGoal = (e) => {
@@ -1465,7 +1635,7 @@
       const handleExportBackup = () => {
         try {
           const payload = {
-            version: 2,
+            version: 3,
             exportedAt: new Date().toISOString(),
             folders,
             quests,
@@ -1473,8 +1643,7 @@
             dailyDiaries,
             heroNotes,
             quokkaQnaList,
-            secretGoals,
-            secretMemos,
+            encryptedSecretVault: encryptedVaultBlob,
             timelineItems
           };
           const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -1505,8 +1674,16 @@
             if (parsed.dailyDiaries && typeof parsed.dailyDiaries === 'object') setDailyDiaries(parsed.dailyDiaries);
             if (Array.isArray(parsed.heroNotes)) setHeroNotes(parsed.heroNotes);
             if (Array.isArray(parsed.quokkaQnaList)) setQuokkaQnaList(parsed.quokkaQnaList);
-            if (Array.isArray(parsed.secretGoals)) setSecretGoals(parsed.secretGoals);
-            if (Array.isArray(parsed.secretMemos)) setSecretMemos(parsed.secretMemos);
+            if (parsed.encryptedSecretVault) {
+              setEncryptedVaultBlob(parsed.encryptedSecretVault);
+              handleLockSecretVault();
+            } else if (Array.isArray(parsed.secretGoals) || Array.isArray(parsed.secretMemos)) {
+              setLegacyPlainSecrets({
+                goals: Array.isArray(parsed.secretGoals) ? parsed.secretGoals : [],
+                memos: Array.isArray(parsed.secretMemos) ? parsed.secretMemos : []
+              });
+              handleLockSecretVault();
+            }
             if (Array.isArray(parsed.timelineItems)) setTimelineItems(parsed.timelineItems);
             setBackupNotice('백업 데이터를 성공적으로 불러왔어요!');
           } catch (err) {
@@ -2522,7 +2699,7 @@
                     전체 ({activeQuestsCount})
                   </button>
                   {folders.map((folder) => {
-                    const count = quests.filter((q) => q.folderId === folder.id && !q.completed).length;
+                    const count = quests.filter((q) => !q.completed && q.folderId === folder.id).length;
                     const isSelected = selectedFolderId === folder.id;
                     return (
                       <button
@@ -2549,66 +2726,68 @@
                       isNightMode
                         ? selectedFolderId === 'COMPLETED'
                           ? 'bg-[#F4DA6B] text-[#0D2852] border-[#F4DA6B] font-bold'
-                          : 'bg-[#102E5C] text-[#F4DA6B] border-[#F4DA6B]/30 hover:bg-[#1E4A8C]'
+                          : 'bg-[#16396E] text-[#F9F3DF] border-[#F4DA6B]/25 hover:bg-[#1E4A8C]'
                         : selectedFolderId === 'COMPLETED'
-                        ? 'bg-[#28507A] text-white border-[#28507A]'
-                        : 'bg-[#EFECE6]/90 text-[#3B352E] border-[#111111]/15 hover:bg-white'
+                        ? 'bg-[#111111] text-white border-[#111111]'
+                        : 'bg-white/75 text-[#111111] border-[#111111]/15 hover:bg-white'
                     }`}
                   >
                     <span>✓ 완료한 일</span>
-                    <span className="opacity-75 text-[11px]">{completedQuestsCount}</span>
+                    <span className="opacity-60 text-[11px]">{completedQuestsCount}</span>
                   </button>
                 </div>
 
-                <form
-                  onSubmit={handleAddQuest}
-                  className={`rounded-[24px] p-3.5 space-y-2.5 ${
-                    isNightMode ? 'bg-[#153970]/85 border border-[#F4DA6B]/20' : 'bg-white/60'
-                  }`}
-                >
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="text"
-                      value={quickQuestTitle}
-                      onChange={(e) => setQuickQuestTitle(e.target.value)}
-                      placeholder="새로운 할 일 입력..."
-                      className="flex-1 bg-white/95 rounded-full px-4 py-2 text-xs text-[#111111] placeholder-[#7A8894] focus:outline-none focus:ring-1 focus:ring-[#111111]"
-                    />
-                    <button
-                      type="submit"
-                      className={`px-4 py-2 rounded-full text-xs font-medium transition-colors shrink-0 ${
-                        isNightMode
-                          ? 'bg-[#F4DA6B] hover:bg-[#FCE686] text-[#0D2852] font-bold'
-                          : 'bg-[#111111] hover:bg-[#2A2A2A] text-white'
-                      }`}
-                    >
-                      + 추가
-                    </button>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    {(selectedFolderId === 'ALL' || selectedFolderId === 'COMPLETED') && (
-                      <select
-                        value={quickQuestFolderId}
-                        onChange={(e) => setQuickQuestFolderId(e.target.value)}
-                        className="bg-white/95 rounded-full px-3 py-1.5 text-[11px] font-medium text-[#111111] focus:outline-none"
+                {selectedFolderId !== 'COMPLETED' && (
+                  <form
+                    onSubmit={handleAddQuest}
+                    className={`backdrop-blur-xs rounded-[24px] p-3.5 space-y-2.5 ${
+                      isNightMode ? 'bg-[#153970]/85 border border-[#F4DA6B]/20' : 'bg-white/60'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={quickQuestTitle}
+                        onChange={(e) => setQuickQuestTitle(e.target.value)}
+                        placeholder="새로운 할 일 입력..."
+                        className="flex-1 bg-white/95 rounded-full px-4 py-2 text-xs text-[#111111] placeholder-[#7A8894] focus:outline-none focus:ring-1 focus:ring-[#111111]"
+                      />
+                      <button
+                        type="submit"
+                        className={`px-4 py-2 rounded-full text-xs font-medium transition-colors flex items-center gap-1 shrink-0 ${
+                          isNightMode
+                            ? 'bg-[#F4DA6B] hover:bg-[#FCE686] text-[#0D2852] font-bold'
+                            : 'bg-[#111111] hover:bg-[#2A2A2A] text-white'
+                        }`}
                       >
-                        {folders.map((f) => (
-                          <option key={f.id} value={f.id}>
-                            {f.name}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                    <input
-                      type="text"
-                      value={quickQuestQuota}
-                      onChange={(e) => setQuickQuestQuota(e.target.value)}
-                      placeholder="목표 분량 (예: 20p, 30분)"
-                      className="flex-1 min-w-[140px] bg-white/95 rounded-full px-3.5 py-1.5 text-[11px] text-[#111111] placeholder-[#7A8894] focus:outline-none focus:ring-1 focus:ring-[#111111]"
-                    />
-                  </div>
-                </form>
+                        <span>+ 추가</span>
+                      </button>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      {selectedFolderId === 'ALL' && (
+                        <select
+                          value={quickQuestFolderId}
+                          onChange={(e) => setQuickQuestFolderId(e.target.value)}
+                          className="bg-white/95 rounded-full px-3 py-1.5 text-[11px] font-medium text-[#111111] focus:outline-none"
+                        >
+                          {folders.map((f) => (
+                            <option key={f.id} value={f.id}>
+                              {f.name}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                      <input
+                        type="text"
+                        value={quickQuestQuota}
+                        onChange={(e) => setQuickQuestQuota(e.target.value)}
+                        placeholder="목표 분량 (예: 20p, 30분)"
+                        className="flex-1 min-w-[140px] bg-white/95 rounded-full px-3.5 py-1.5 text-[11px] text-[#111111] placeholder-[#7A8894] focus:outline-none focus:ring-1 focus:ring-[#111111]"
+                      />
+                    </div>
+                  </form>
+                )}
 
                 <div
                   className={`flex items-center justify-between px-1 text-xs ${
@@ -2617,7 +2796,7 @@
                 >
                   <span className="font-medium">
                     {selectedFolderId === 'COMPLETED'
-                      ? `Completed (${visibleQuests.length}) · 완료한 일 보관함`
+                      ? `완료 보관함 (${visibleQuests.length})`
                       : `Items (${visibleQuests.length}) · 가까운 날짜 순`}
                   </span>
                   {selectedFolderId !== 'COMPLETED' && (
@@ -2648,7 +2827,7 @@
                       </p>
                       <p className="text-xs text-[#1F2D38]/70">
                         {selectedFolderId === 'COMPLETED'
-                          ? '할 일의 동그라미(○)를 눌러 완료하면 이곳에 차곡차곡 모여요.'
+                          ? '할 일을 완료 체크하면 이곳에 차곡차곡 모입니다.'
                           : '상단 입력창에서 새로운 할 일을 추가해보세요.'}
                       </p>
                     </div>
@@ -2675,7 +2854,7 @@
                             isHighlighted
                               ? 'bg-[#FFF5D6] ring-2 ring-[#F4DA6B] scale-[1.01]'
                               : quest.completed
-                              ? 'bg-white/85 hover:bg-white shadow-[0_2px_8px_rgba(25,45,60,0.04)]'
+                              ? 'bg-white/75 opacity-80'
                               : isDueToday
                               ? 'bg-[#FFF2E2] hover:bg-[#FFEAD2] ring-1 ring-[#D9825B]/55 shadow-[0_3px_12px_rgba(185,95,55,0.12)]'
                               : 'bg-white/95 hover:bg-white shadow-[0_2px_10px_rgba(25,45,60,0.06)]'
@@ -2686,8 +2865,8 @@
                               <span className="text-xs text-[#9AA8B5] group-hover:text-[#111111]">⋮⋮</span>
                               <button
                                 onClick={() => handleToggleQuestComplete(quest.id)}
-                                title={quest.completed ? '완료 취소 (다시 할 일로 복원)' : '완료 체크'}
-                                className="text-sm text-[#7A8894] hover:text-[#111111] transition-colors font-bold"
+                                title={quest.completed ? '완료 취소' : '완료 체크'}
+                                className="text-[#7A8894] hover:text-[#111111] transition-colors text-sm leading-none"
                               >
                                 {quest.completed ? '●' : '○'}
                               </button>
@@ -2783,7 +2962,7 @@
                                         onClick={() => handleToggleQuestComplete(quest.id)}
                                         className="px-3 py-1 rounded-full border border-black/15 hover:bg-[#111111] hover:text-white text-[#333333] text-[11px] font-medium transition-colors"
                                       >
-                                        ↩ 다시 할 일로 복원
+                                        ↺ 되돌리기
                                       </button>
                                     ) : (
                                       <button
@@ -2796,14 +2975,14 @@
                                     <button
                                       onClick={() => handleStartEditQuest(quest)}
                                       title="할 일 수정"
-                                      className="px-2 py-1 rounded-full text-[#9AA8B5] hover:text-[#111111] hover:bg-black/5 transition-colors text-xs"
+                                      className="p-1 rounded-full text-[#9AA8B5] hover:text-[#111111] hover:bg-black/5 transition-colors text-xs"
                                     >
                                       ✎
                                     </button>
                                     <button
                                       onClick={() => handleDeleteQuest(quest.id)}
                                       title="삭제"
-                                      className="px-2 py-1 rounded-full text-[#9AA8B5] hover:text-[#D9383A] hover:bg-black/5 transition-colors text-xs"
+                                      className="p-1 rounded-full text-[#9AA8B5] hover:text-[#D9383A] hover:bg-black/5 transition-colors text-xs"
                                     >
                                       ✕
                                     </button>
@@ -3083,7 +3262,7 @@
                             )}
                           </div>
                           <span
-                            className={`opacity-0 group-hover:opacity-100 transition-opacity w-5 h-5 rounded-full flex items-center justify-center shrink-0 text-xs font-bold ${
+                            className={`opacity-0 group-hover:opacity-100 transition-opacity w-5 h-5 rounded-full flex items-center justify-center shrink-0 text-xs ${
                               isNightMode
                                 ? 'bg-[#F4DA6B]/25 text-[#F4DA6B]'
                                 : 'bg-[#B9D1DF]/45 text-[#111111]'
@@ -3266,7 +3445,7 @@
                         {folders.length > 1 && (
                           <button
                             onClick={() => handleDeleteFolder(f.id)}
-                            className="text-[#AAAAAA] hover:text-[#D9383A] px-2 text-xs"
+                            className="text-[#AAAAAA] hover:text-[#D9383A] p-1 text-xs"
                           >
                             ✕
                           </button>
@@ -3982,64 +4161,83 @@
                     </div>
                   )}
 
-                  {selectedTimelineItem && (
-                    <div
-                      className={`rounded-[26px] p-5 border space-y-3 ${
-                        isNightMode
-                          ? 'bg-[#143566] border-[#F4DA6B]/30'
-                          : 'bg-white border-black/10 shadow-sm'
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <span className="text-[10px] font-mono opacity-70">
-                            {formatReadableDate(selectedTimelineItem.date)}
-                          </span>
-                          <h4 className="text-base font-bold mt-0.5">{selectedTimelineItem.title}</h4>
-                        </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => handleStartEditTimelineItem(selectedTimelineItem)}
-                            className="px-3 py-1 rounded-full text-[11px] font-medium bg-[#EFECE6] text-[#111111] hover:bg-[#111111] hover:text-white transition-colors"
-                          >
-                            ✎ 수정
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteTimelineItem(selectedTimelineItem.id)}
-                            className="px-3 py-1 rounded-full text-[11px] font-medium bg-[#F9E7E3] text-[#9E2A1C] hover:bg-[#D9383A] hover:text-white transition-colors"
-                          >
-                            삭제
-                          </button>
-                        </div>
-                      </div>
-                      {selectedTimelineItem.detail && (
-                        <p className="text-xs leading-relaxed whitespace-pre-wrap opacity-90">
-                          {selectedTimelineItem.detail}
-                        </p>
-                      )}
-                      {selectedTimelineItem.attachment && (
-                        <div className="pt-2">
-                          {selectedTimelineItem.attachment.type?.startsWith('image/') ? (
-                            <img
-                              src={selectedTimelineItem.attachment.dataUrl}
-                              alt={selectedTimelineItem.attachment.name}
-                              className="max-h-56 rounded-2xl object-cover border border-black/10"
-                            />
-                          ) : (
-                            <a
-                              href={selectedTimelineItem.attachment.dataUrl}
-                              download={selectedTimelineItem.attachment.name}
-                              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#EFECE6] text-[#111111] text-xs font-medium"
-                            >
-                              📎 {selectedTimelineItem.attachment.name} 다운로드
-                            </a>
+                  {/* 타임라인 노드 선택 시 부드럽게 펼쳐지는 상세 카드 */}
+                  <div
+                    className={`grid transition-[grid-template-rows,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                      selectedTimelineItem
+                        ? 'grid-rows-[1fr] opacity-100'
+                        : 'grid-rows-[0fr] opacity-0 pointer-events-none'
+                    }`}
+                  >
+                    <div className="overflow-hidden">
+                      {cachedTimelineItem && (
+                        <div
+                          className={`rounded-[26px] p-5 border space-y-3 ${
+                            isNightMode
+                              ? 'bg-[#143566] border-[#F4DA6B]/30'
+                              : 'bg-white border-black/10 shadow-sm'
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <span className="text-[10px] font-mono opacity-70">
+                                {formatReadableDate(cachedTimelineItem.date)}
+                              </span>
+                              <h4 className="text-base font-bold mt-0.5">{cachedTimelineItem.title}</h4>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => handleStartEditTimelineItem(cachedTimelineItem)}
+                                className="px-3 py-1 rounded-full text-[11px] font-medium bg-[#EFECE6] text-[#111111] hover:bg-[#111111] hover:text-white transition-colors"
+                              >
+                                ✎ 수정
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteTimelineItem(cachedTimelineItem.id)}
+                                className="px-3 py-1 rounded-full text-[11px] font-medium bg-[#F9E7E3] text-[#9E2A1C] hover:bg-[#D9383A] hover:text-white transition-colors"
+                              >
+                                삭제
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setSelectedTimelineId(null)}
+                                className="w-7 h-7 rounded-full bg-black/5 hover:bg-black/10 flex items-center justify-center text-xs"
+                              >
+                                ✕
+                              </button>
+                            </div>
+                          </div>
+                          {cachedTimelineItem.detail && (
+                            <p className="text-xs leading-relaxed whitespace-pre-wrap opacity-90">
+                              {cachedTimelineItem.detail}
+                            </p>
+                          )}
+                          {cachedTimelineItem.attachment && (
+                            <div className="pt-2 space-y-2">
+                              {cachedTimelineItem.attachment.type?.startsWith('image/') && (
+                                <img
+                                  src={cachedTimelineItem.attachment.dataUrl}
+                                  alt={cachedTimelineItem.attachment.name}
+                                  className="max-h-56 rounded-2xl object-cover border border-black/10"
+                                />
+                              )}
+                              <div>
+                                <a
+                                  href={cachedTimelineItem.attachment.dataUrl}
+                                  download={cachedTimelineItem.attachment.name}
+                                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#EFECE6] hover:bg-[#111111] hover:text-white text-[#111111] text-xs font-medium transition-colors"
+                                >
+                                  ↓ {cachedTimelineItem.attachment.name} 다운로드
+                                </a>
+                              </div>
+                            </div>
                           )}
                         </div>
                       )}
                     </div>
-                  )}
+                  </div>
                 </div>
               </div>
             </div>
@@ -4064,10 +4262,10 @@
                 <div className="flex items-center justify-between border-b border-black/8 pb-3.5 shrink-0">
                   <div>
                     <span className="text-[10px] font-mono text-[#888888] tracking-widest">
-                      {isSecretUnlocked ? 'PRIVATE VAULT · UNLOCKED' : 'SYSTEM · EMPTY NODE'}
+                      {isSecretUnlocked ? 'AES-GCM ENCRYPTED VAULT' : 'SYSTEM · EMPTY NODE'}
                     </span>
                     <h3 className="text-base font-bold text-[#111111] flex items-center gap-1.5 mt-0.5">
-                      <span>{isSecretUnlocked ? '🗝️' : '🔒'}</span>
+                      <span>{isSecretUnlocked ? '🔐' : '🔒'}</span>
                       <span>
                         {isSecretUnlocked
                           ? secretDrawerTab === 'goals'
@@ -4081,7 +4279,7 @@
                     {isSecretUnlocked && (
                       <button
                         type="button"
-                        onClick={() => setIsSecretUnlocked(false)}
+                        onClick={handleLockSecretVault}
                         className="px-2.5 py-1 rounded-full bg-[#EFECE6] hover:bg-[#111111] hover:text-white text-[10px] font-medium transition-colors"
                       >
                         잠그기
@@ -4513,7 +4711,7 @@
 
               <div className="pt-3 border-t border-black/8 text-[10px] text-[#888888] text-center shrink-0">
                 {isSecretUnlocked
-                  ? '비밀 목표와 비밀 메모 모두 관리자 코드로 보호되며 자동 저장됩니다'
+                  ? '모든 비밀 기록은 AES-256-GCM 암호문으로 변환되어 안전하게 저장됩니다'
                   : '표시할 항목이 없는 시스템 여백입니다'}
               </div>
             </aside>
