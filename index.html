@@ -12,6 +12,22 @@
   <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
   <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    window.__QUOKKA_FB__ = {
+      initializeApp,
+      getAuth,
+      signInAnonymously,
+      signInWithCustomToken,
+      getFirestore,
+      doc,
+      setDoc,
+      onSnapshot
+    };
+  </script>
   <style>
     @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
     body {
@@ -19,6 +35,138 @@
       background-color: #B9D1DF;
       margin: 0;
       padding: 0;
+    }
+
+    /* 첫 번째 이미지 스타일: 초슬림 중앙 헤어라인 트랙 + 캡슐형 스크롤 핸들 */
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(45, 45, 45, 0.72) transparent;
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: linear-gradient(
+        to right,
+        transparent calc(50% - 0.65px),
+        rgba(60, 60, 60, 0.35) calc(50% - 0.65px),
+        rgba(60, 60, 60, 0.35) calc(50% + 0.65px),
+        transparent calc(50% + 0.65px)
+      );
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background-color: #363636;
+      border-radius: 9999px;
+      min-height: 24px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background-color: #111111;
+    }
+
+    ::-webkit-scrollbar-button {
+      display: none;
+      width: 0;
+      height: 0;
+    }
+
+    /* 밤 모드 스크롤바 색상 조화 */
+    .night-theme * {
+      scrollbar-color: rgba(244, 218, 107, 0.75) transparent;
+    }
+
+    .night-theme ::-webkit-scrollbar-track {
+      background: linear-gradient(
+        to right,
+        transparent calc(50% - 0.65px),
+        rgba(244, 218, 107, 0.32) calc(50% - 0.65px),
+        rgba(244, 218, 107, 0.32) calc(50% + 0.65px),
+        transparent calc(50% + 0.65px)
+      );
+    }
+
+    .night-theme ::-webkit-scrollbar-thumb {
+      background-color: #F4DA6B;
+    }
+
+    .night-theme ::-webkit-scrollbar-thumb:hover {
+      background-color: #FFE98A;
+    }
+
+    /* 캘린더 셀 내부: 평소에는 스크롤바 숨김, 셀에 마우스를 올렸을 때만 표시 */
+    .calendar-cell-scroll {
+      scrollbar-width: none;
+    }
+
+    .calendar-cell-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+
+    .calendar-cell-scroll::-webkit-scrollbar-track,
+    .calendar-cell-scroll::-webkit-scrollbar-thumb {
+      background: transparent;
+    }
+
+    .group:hover .calendar-cell-scroll {
+      scrollbar-width: thin;
+    }
+
+    .group:hover .calendar-cell-scroll::-webkit-scrollbar-track {
+      background: linear-gradient(
+        to right,
+        transparent calc(50% - 0.6px),
+        rgba(70, 70, 70, 0.35) calc(50% - 0.6px),
+        rgba(70, 70, 70, 0.35) calc(50% + 0.6px),
+        transparent calc(50% + 0.6px)
+      );
+    }
+
+    .group:hover .calendar-cell-scroll::-webkit-scrollbar-thumb {
+      background-color: #363636;
+      border-radius: 9999px;
+    }
+
+    .night-theme .group:hover .calendar-cell-scroll::-webkit-scrollbar-track {
+      background: linear-gradient(
+        to right,
+        transparent calc(50% - 0.6px),
+        rgba(244, 218, 107, 0.35) calc(50% - 0.6px),
+        rgba(244, 218, 107, 0.35) calc(50% + 0.6px),
+        transparent calc(50% + 0.6px)
+      );
+    }
+
+    .night-theme .group:hover .calendar-cell-scroll::-webkit-scrollbar-thumb {
+      background-color: #F4DA6B;
+    }
+
+    /* 가로 타임라인 슬림 스크롤바 */
+    .timeline-horizontal-scroll::-webkit-scrollbar {
+      height: 6px;
+    }
+
+    .timeline-horizontal-scroll::-webkit-scrollbar-track {
+      background: linear-gradient(
+        to bottom,
+        transparent calc(50% - 0.65px),
+        rgba(60, 60, 60, 0.3) calc(50% - 0.65px),
+        rgba(60, 60, 60, 0.3) calc(50% + 0.65px),
+        transparent calc(50% + 0.65px)
+      );
+    }
+
+    .night-theme .timeline-horizontal-scroll::-webkit-scrollbar-track {
+      background: linear-gradient(
+        to bottom,
+        transparent calc(50% - 0.65px),
+        rgba(244, 218, 107, 0.3) calc(50% - 0.65px),
+        rgba(244, 218, 107, 0.3) calc(50% + 0.65px),
+        transparent calc(50% + 0.65px)
+      );
     }
   </style>
 </head>
@@ -620,7 +768,49 @@
       return FOLDER_COLORS.find((c) => c.id === colorId) || FOLDER_COLORS[0];
     }
 
-    const STORAGE_KEY = 'quokka_quest_archive_standalone_v1';
+    const SYNC_CHANNEL_KEY = 'quokka_quest_sync_channel_v1';
+
+    const TIMELINE_NODE_COLORS = [
+      { id: 'quokka', label: '쿼카 브라운', hex: '#B88968', softBg: '#F6EDE4', softBorder: '#DEC8B4', badgeText: '#6B472B' },
+      { id: 'apple', label: '사과 코랄', hex: '#D65A47', softBg: '#FBEAE6', softBorder: '#EABDB4', badgeText: '#8C2F21' },
+      { id: 'butter', label: '버터 옐로우', hex: '#E0AE38', softBg: '#FDF5DF', softBorder: '#EAD39B', badgeText: '#7D5A0D' },
+      { id: 'sky', label: '하늘 스카이', hex: '#639AC2', softBg: '#E7F1F8', softBorder: '#BCD4E6', badgeText: '#285272' },
+      { id: 'sage', label: '세이지 리프', hex: '#789E68', softBg: '#EAF2E6', softBorder: '#C1D6B8', badgeText: '#335227' },
+      { id: 'lavender', label: '소프트 라벤더', hex: '#8E82B8', softBg: '#EFEBF7', softBorder: '#CCC3E3', badgeText: '#493D70' }
+    ];
+
+    const DEFAULT_TIMELINE_ITEMS = [
+      {
+        id: 'tl-init-1',
+        date: '2026-03-02',
+        title: '새로운 아카이브 시작',
+        summary: '쿼카 퀘스트 아카이브를 열고 첫 번째 루틴과 목표를 정리하기 시작했습니다.',
+        detail: '하루의 작은 성취들을 차곡차곡 기록하고, 중요한 순간들을 타임라인으로 남기기 위해 나만의 작업 공간을 세팅했습니다.',
+        color: 'quokka',
+        image: null,
+        attachment: null
+      },
+      {
+        id: 'tl-init-2',
+        date: '2026-07-15',
+        title: '여름 집중 프로젝트',
+        summary: '매일 30분씩 꾸준히 몰입하며 핵심 작업의 초안을 완성했습니다.',
+        detail: '작은 분량이라도 매일 이어가는 리듬 덕분에 중간에 포기하지 않고 끝까지 완주할 수 있었습니다.',
+        color: 'apple',
+        image: null,
+        attachment: null
+      },
+      {
+        id: 'tl-init-3',
+        date: '2026-12-06',
+        title: '연말 회고 & 타임라인 기록',
+        summary: '올 한 해 걸어온 발자취를 한눈에 돌아보며 다음 계절을 준비합니다.',
+        detail: '사진과 자료들을 함께 보관해두니 그날의 공기와 기분까지 생생하게 다시 꺼내볼 수 있습니다.',
+        color: 'butter',
+        image: null,
+        attachment: null
+      }
+    ];
 
     function toDateKey(year, monthZeroIndexed, day) {
       const m = String(monthZeroIndexed + 1).padStart(2, '0');
@@ -631,6 +821,56 @@
     function checkIsNightWindow() {
       const hour = new Date().getHours();
       return hour >= 22 || hour < 8;
+    }
+
+    // 캘린더 셀 내부 스크롤 시 상/하단 그라데이션 페이드 마스크 적용 컴포넌트
+    function FadingCalendarScrollList({ children }) {
+      const listRef = useRef(null);
+      const [fadeState, setFadeState] = useState({ top: false, bottom: false });
+
+      const updateFade = () => {
+        const el = listRef.current;
+        if (!el) return;
+        const hasOverflow = el.scrollHeight > el.clientHeight + 2;
+        if (!hasOverflow) {
+          setFadeState((prev) => (prev.top || prev.bottom ? { top: false, bottom: false } : prev));
+          return;
+        }
+        const showTop = el.scrollTop > 3;
+        const showBottom = el.scrollTop + el.clientHeight < el.scrollHeight - 3;
+        setFadeState((prev) =>
+          prev.top === showTop && prev.bottom === showBottom
+            ? prev
+            : { top: showTop, bottom: showBottom }
+        );
+      };
+
+      useEffect(() => {
+        updateFade();
+      });
+
+      const maskImage =
+        fadeState.top && fadeState.bottom
+          ? 'linear-gradient(to bottom, transparent 0%, black 16%, black 84%, transparent 100%)'
+          : fadeState.top
+          ? 'linear-gradient(to bottom, transparent 0%, black 18%, black 100%)'
+          : fadeState.bottom
+          ? 'linear-gradient(to bottom, black 0%, black 82%, transparent 100%)'
+          : 'none';
+
+      return (
+        <div
+          ref={listRef}
+          onScroll={updateFade}
+          style={{
+            maskImage,
+            WebkitMaskImage: maskImage
+          }}
+          className="calendar-cell-scroll flex-1 space-y-1 overflow-y-auto max-h-[86px] pr-0.5"
+        >
+          {children}
+        </div>
+      );
     }
 
     function App() {
@@ -654,49 +894,20 @@
 
       const dailyFortune = useMemo(() => getDailyFortune(), []);
 
-      const [folders, setFolders] = useState(() => {
-        try {
-          const saved = localStorage.getItem(STORAGE_KEY);
-          if (saved) {
-            const parsed = JSON.parse(saved);
-            if (Array.isArray(parsed.folders) && parsed.folders.length > 0) return parsed.folders;
-          }
-        } catch (e) {}
-        return DEFAULT_FOLDERS;
-      });
+      // 클라우드 실시간 자동 동기화 상태
+      const [syncStatus, setSyncStatus] = useState('connecting'); // 'connecting' | 'synced' | 'syncing' | 'offline'
+      const [lastSyncedTime, setLastSyncedTime] = useState('');
+      const [syncRoomCode, setSyncRoomCode] = useState('quokka-personal-archive');
+      const [syncCodeDraft, setSyncCodeDraft] = useState('quokka-personal-archive');
+      const [fbContext, setFbContext] = useState(null);
+      const isApplyingRemoteRef = useRef(false);
+      const hasLoadedInitialRemoteRef = useRef(false);
+      const syncSaveTimerRef = useRef(null);
 
-      const [quests, setQuests] = useState(() => {
-        try {
-          const saved = localStorage.getItem(STORAGE_KEY);
-          if (saved) {
-            const parsed = JSON.parse(saved);
-            if (Array.isArray(parsed.quests)) return parsed.quests;
-          }
-        } catch (e) {}
-        return DEFAULT_QUESTS;
-      });
-
-      const [dayNotes, setDayNotes] = useState(() => {
-        try {
-          const saved = localStorage.getItem(STORAGE_KEY);
-          if (saved) {
-            const parsed = JSON.parse(saved);
-            if (parsed.dayNotes && typeof parsed.dayNotes === 'object') return parsed.dayNotes;
-          }
-        } catch (e) {}
-        return {};
-      });
-
-      const [dailyDiaries, setDailyDiaries] = useState(() => {
-        try {
-          const saved = localStorage.getItem(STORAGE_KEY);
-          if (saved) {
-            const parsed = JSON.parse(saved);
-            if (parsed.dailyDiaries && typeof parsed.dailyDiaries === 'object') return parsed.dailyDiaries;
-          }
-        } catch (e) {}
-        return {};
-      });
+      const [folders, setFolders] = useState(DEFAULT_FOLDERS);
+      const [quests, setQuests] = useState(DEFAULT_QUESTS);
+      const [dayNotes, setDayNotes] = useState({});
+      const [dailyDiaries, setDailyDiaries] = useState({});
 
       const [selectedFolderId, setSelectedFolderId] = useState('ALL');
       const [hideAssigned, setHideAssigned] = useState(false);
@@ -734,16 +945,7 @@
       const [isAssignPickerVisible, setIsAssignPickerVisible] = useState(false);
 
       // note 탭 상태
-      const [heroNotes, setHeroNotes] = useState(() => {
-        try {
-          const saved = localStorage.getItem(STORAGE_KEY);
-          if (saved) {
-            const parsed = JSON.parse(saved);
-            if (Array.isArray(parsed.heroNotes)) return parsed.heroNotes;
-          }
-        } catch (e) {}
-        return [];
-      });
+      const [heroNotes, setHeroNotes] = useState([]);
       const [noteTitleInput, setNoteTitleInput] = useState('');
       const [noteBodyInput, setNoteBodyInput] = useState('');
       const [notePhotoInput, setNotePhotoInput] = useState('');
@@ -752,16 +954,7 @@
       const notePhotoFileRef = useRef(null);
 
       // quest 탭 상태
-      const [quokkaQnaList, setQuokkaQnaList] = useState(() => {
-        try {
-          const saved = localStorage.getItem(STORAGE_KEY);
-          if (saved) {
-            const parsed = JSON.parse(saved);
-            if (Array.isArray(parsed.quokkaQnaList)) return parsed.quokkaQnaList;
-          }
-        } catch (e) {}
-        return [];
-      });
+      const [quokkaQnaList, setQuokkaQnaList] = useState([]);
       const [quokkaAnswerInput, setQuokkaAnswerInput] = useState('');
       const [expandedQnaId, setExpandedQnaId] = useState(null);
       const [qnaPage, setQnaPage] = useState(1);
@@ -774,6 +967,22 @@
       // flow 탭 상태
       const [flowMoodState, setFlowMoodState] = useState('tired');
 
+      // timeline 모달 및 데이터 상태
+      const [timelineItems, setTimelineItems] = useState(DEFAULT_TIMELINE_ITEMS);
+      const [isTimelineModalOpen, setIsTimelineModalOpen] = useState(false);
+      const [selectedTimelineId, setSelectedTimelineId] = useState(null);
+      const [isTimelineAddFormOpen, setIsTimelineAddFormOpen] = useState(false);
+      const [editingTimelineId, setEditingTimelineId] = useState(null);
+      const [tlDateInput, setTlDateInput] = useState(() => toDateKey(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()));
+      const [tlTitleInput, setTlTitleInput] = useState('');
+      const [tlSummaryInput, setTlSummaryInput] = useState('');
+      const [tlDetailInput, setTlDetailInput] = useState('');
+      const [tlColorInput, setTlColorInput] = useState('quokka');
+      const [tlImageInput, setTlImageInput] = useState(null);
+      const [tlAttachmentInput, setTlAttachmentInput] = useState(null);
+      const tlImageFileRef = useRef(null);
+      const tlAttachmentFileRef = useRef(null);
+
       // Workspace 우측 드래그 비밀 목표 서랍 상태
       const [workspacePullX, setWorkspacePullX] = useState(0);
       const [isDraggingWorkspace, setIsDraggingWorkspace] = useState(false);
@@ -781,16 +990,7 @@
       const [isSecretUnlocked, setIsSecretUnlocked] = useState(false);
       const [secretPasswordInput, setSecretPasswordInput] = useState('');
       const [secretPasswordError, setSecretPasswordError] = useState('');
-      const [secretGoals, setSecretGoals] = useState(() => {
-        try {
-          const saved = localStorage.getItem(STORAGE_KEY);
-          if (saved) {
-            const parsed = JSON.parse(saved);
-            if (Array.isArray(parsed.secretGoals)) return parsed.secretGoals;
-          }
-        } catch (e) {}
-        return [];
-      });
+      const [secretGoals, setSecretGoals] = useState([]);
       const [newSecretGoalText, setNewSecretGoalText] = useState('');
       const [editingSecretGoalId, setEditingSecretGoalId] = useState(null);
       const [editingSecretGoalText, setEditingSecretGoalText] = useState('');
@@ -802,33 +1002,177 @@
       const hoverIntentTimerRef = useRef(null);
       const hoverLeaveTimerRef = useRef(null);
 
+      // 1) 클라우드 인증 초기화 (Auth Before Queries)
       useEffect(() => {
-        if (!folders.some((f) => f.id === quickQuestFolderId) && folders.length > 0) {
-          setQuickQuestFolderId(folders[0].id);
-        }
-        if (selectedFolderId !== 'ALL' && !folders.some((f) => f.id === selectedFolderId)) {
-          setSelectedFolderId('ALL');
-        }
-      }, [folders, quickQuestFolderId, selectedFolderId]);
+        let cancelled = false;
+        const initSyncAuth = async () => {
+          try {
+            let tries = 0;
+            while (!window.__QUOKKA_FB__ && tries < 40) {
+              await new Promise((r) => setTimeout(r, 100));
+              tries++;
+            }
+            const fb = window.__QUOKKA_FB__;
+            if (!fb || typeof __firebase_config === 'undefined') {
+              if (!cancelled) setSyncStatus('offline');
+              return;
+            }
+            const firebaseConfig = JSON.parse(__firebase_config);
+            const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+            const app = fb.initializeApp(firebaseConfig);
+            const auth = fb.getAuth(app);
+            const db = fb.getFirestore(app);
 
+            if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+              await fb.signInWithCustomToken(auth, __initial_auth_token);
+            } else {
+              await fb.signInAnonymously(auth);
+            }
+
+            if (!cancelled && auth.currentUser) {
+              setFbContext({ fb, db, appId, user: auth.currentUser });
+            }
+          } catch (err) {
+            console.error('Sync auth failed:', err);
+            if (!cancelled) setSyncStatus('offline');
+          }
+        };
+        initSyncAuth();
+        return () => {
+          cancelled = true;
+        };
+      }, []);
+
+      // 2) 실시간 양방향 동기화 구독 (onSnapshot)
       useEffect(() => {
-        try {
-          localStorage.setItem(
-            STORAGE_KEY,
-            JSON.stringify({
-              folders,
-              quests,
-              dayNotes,
-              dailyDiaries,
-              heroNotes,
-              quokkaQnaList,
-              secretGoals
-            })
-          );
-        } catch (e) {
-          console.error(e);
-        }
-      }, [folders, quests, dayNotes, dailyDiaries, heroNotes, quokkaQnaList, secretGoals]);
+        if (!fbContext || !fbContext.user) return;
+        const { fb, db, appId, user } = fbContext;
+        if (!user) return;
+
+        hasLoadedInitialRemoteRef.current = false;
+        setSyncStatus('connecting');
+
+        const safeRoomId = (syncRoomCode || 'quokka-personal-archive')
+          .trim()
+          .replace(/[^a-zA-Z0-9_-]/g, '_');
+
+        const archiveDocRef = fb.doc(
+          db,
+          'artifacts',
+          appId,
+          'public',
+          'data',
+          'quokka_archives',
+          safeRoomId
+        );
+
+        const unsubscribe = fb.onSnapshot(
+          archiveDocRef,
+          (snapshot) => {
+            if (snapshot.exists()) {
+              const data = snapshot.data();
+              isApplyingRemoteRef.current = true;
+              if (Array.isArray(data.folders) && data.folders.length > 0) setFolders(data.folders);
+              if (Array.isArray(data.quests)) setQuests(data.quests);
+              if (data.dayNotes && typeof data.dayNotes === 'object') setDayNotes(data.dayNotes);
+              if (data.dailyDiaries && typeof data.dailyDiaries === 'object') setDailyDiaries(data.dailyDiaries);
+              if (Array.isArray(data.heroNotes)) setHeroNotes(data.heroNotes);
+              if (Array.isArray(data.quokkaQnaList)) setQuokkaQnaList(data.quokkaQnaList);
+              if (Array.isArray(data.secretGoals)) setSecretGoals(data.secretGoals);
+              if (Array.isArray(data.timelineItems)) setTimelineItems(data.timelineItems);
+
+              setTimeout(() => {
+                isApplyingRemoteRef.current = false;
+                hasLoadedInitialRemoteRef.current = true;
+              }, 80);
+            } else {
+              hasLoadedInitialRemoteRef.current = true;
+            }
+
+            const now = new Date();
+            const hh = String(now.getHours()).padStart(2, '0');
+            const mm = String(now.getMinutes()).padStart(2, '0');
+            setLastSyncedTime(`${hh}:${mm}`);
+            setSyncStatus('synced');
+          },
+          (error) => {
+            console.error('Snapshot sync error:', error);
+            setSyncStatus('offline');
+          }
+        );
+
+        return () => unsubscribe();
+      }, [fbContext, syncRoomCode]);
+
+      // 3) 로컬 상태 변경 시 클라우드 자동 업로드 (디바운스 적용)
+      useEffect(() => {
+        if (!fbContext || !fbContext.user) return;
+        if (!hasLoadedInitialRemoteRef.current || isApplyingRemoteRef.current) return;
+
+        setSyncStatus('syncing');
+        if (syncSaveTimerRef.current) clearTimeout(syncSaveTimerRef.current);
+
+        syncSaveTimerRef.current = setTimeout(async () => {
+          try {
+            const { fb, db, appId, user } = fbContext;
+            if (!user) return;
+
+            const safeRoomId = (syncRoomCode || 'quokka-personal-archive')
+              .trim()
+              .replace(/[^a-zA-Z0-9_-]/g, '_');
+
+            const archiveDocRef = fb.doc(
+              db,
+              'artifacts',
+              appId,
+              'public',
+              'data',
+              'quokka_archives',
+              safeRoomId
+            );
+
+            await fb.setDoc(
+              archiveDocRef,
+              {
+                folders,
+                quests,
+                dayNotes,
+                dailyDiaries,
+                heroNotes,
+                quokkaQnaList,
+                secretGoals,
+                timelineItems,
+                updatedAt: new Date().toISOString()
+              },
+              { merge: true }
+            );
+
+            const now = new Date();
+            const hh = String(now.getHours()).padStart(2, '0');
+            const mm = String(now.getMinutes()).padStart(2, '0');
+            setLastSyncedTime(`${hh}:${mm}`);
+            setSyncStatus('synced');
+          } catch (err) {
+            console.error('Auto sync upload error:', err);
+            setSyncStatus('offline');
+          }
+        }, 550);
+
+        return () => {
+          if (syncSaveTimerRef.current) clearTimeout(syncSaveTimerRef.current);
+        };
+      }, [
+        fbContext,
+        syncRoomCode,
+        folders,
+        quests,
+        dayNotes,
+        dailyDiaries,
+        heroNotes,
+        quokkaQnaList,
+        secretGoals,
+        timelineItems
+      ]);
 
       const calendarDays = useMemo(() => {
         const { year, month } = viewDate;
@@ -1128,19 +1472,20 @@
       };
 
       const handleExportBackup = () => {
-        try {
-          const payload = {
-            version: 2,
-            exportedAt: new Date().toISOString(),
-            folders,
-            quests,
-            dayNotes,
-            dailyDiaries,
-            heroNotes,
-            quokkaQnaList,
-            secretGoals
-          };
-          const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    try {
+      const payload = {
+        version: 3,
+        exportedAt: new Date().toISOString(),
+        folders,
+        quests,
+        dayNotes,
+        dailyDiaries,
+        heroNotes,
+        quokkaQnaList,
+        secretGoals,
+        timelineItems
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
           const url = URL.createObjectURL(blob);
           const a = document.createElement('a');
           a.href = url;
@@ -1167,10 +1512,11 @@
             if (parsed.dayNotes && typeof parsed.dayNotes === 'object') setDayNotes(parsed.dayNotes);
             if (parsed.dailyDiaries && typeof parsed.dailyDiaries === 'object') setDailyDiaries(parsed.dailyDiaries);
             if (Array.isArray(parsed.heroNotes)) setHeroNotes(parsed.heroNotes);
-            if (Array.isArray(parsed.quokkaQnaList)) setQuokkaQnaList(parsed.quokkaQnaList);
-            if (Array.isArray(parsed.secretGoals)) setSecretGoals(parsed.secretGoals);
-            setBackupNotice('백업 데이터를 성공적으로 불러왔어요!');
-          } catch (err) {
+        if (Array.isArray(parsed.quokkaQnaList)) setQuokkaQnaList(parsed.quokkaQnaList);
+        if (Array.isArray(parsed.secretGoals)) setSecretGoals(parsed.secretGoals);
+        if (Array.isArray(parsed.timelineItems)) setTimelineItems(parsed.timelineItems);
+        setBackupNotice('백업 데이터를 성공적으로 불러왔어요!');
+      } catch (err) {
             setBackupNotice('올바른 백업 파일(.json)이 아니에요.');
           } finally {
             e.target.value = '';
@@ -1445,23 +1791,160 @@
       };
 
       const formatShortDate = (dateKey) => {
-        if (!dateKey) return '';
-        const [, m, d] = dateKey.split('-');
-        return `${Number(m)}/${Number(d)}`;
+    if (!dateKey) return '';
+    const [, m, d] = dateKey.split('-');
+    return `${Number(m)}/${Number(d)}`;
+  };
+
+  // 타임라인 연도·날짜 오름차순 정렬 및 핸들러
+  const sortedTimelineItems = useMemo(() => {
+    return [...timelineItems].sort((a, b) => a.date.localeCompare(b.date));
+  }, [timelineItems]);
+
+  const selectedTimelineItem = useMemo(() => {
+    if (sortedTimelineItems.length === 0) return null;
+    return (
+      sortedTimelineItems.find((item) => item.id === selectedTimelineId) ||
+      sortedTimelineItems[0]
+    );
+  }, [sortedTimelineItems, selectedTimelineId]);
+
+  const resetTimelineForm = () => {
+    setEditingTimelineId(null);
+    setTlDateInput(todayKey);
+    setTlTitleInput('');
+    setTlSummaryInput('');
+    setTlDetailInput('');
+    setTlColorInput('quokka');
+    setTlImageInput(null);
+    setTlAttachmentInput(null);
+  };
+
+  const handleOpenTimelineCreate = () => {
+    resetTimelineForm();
+    setIsTimelineAddFormOpen(true);
+  };
+
+  const handleOpenTimelineEdit = (item) => {
+    setEditingTimelineId(item.id);
+    setTlDateInput(item.date);
+    setTlTitleInput(item.title);
+    setTlSummaryInput(item.summary || '');
+    setTlDetailInput(item.detail || '');
+    setTlColorInput(item.color || 'quokka');
+    setTlImageInput(item.image || null);
+    setTlAttachmentInput(item.attachment || null);
+    setIsTimelineAddFormOpen(true);
+  };
+
+  const handleTimelineImageUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      setTlImageInput(String(ev.target?.result || ''));
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
+  const handleTimelineFileUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      setTlAttachmentInput({
+        name: file.name,
+        size: file.size,
+        type: file.type || 'application/octet-stream',
+        dataUrl: String(ev.target?.result || '')
+      });
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
+  const handleSaveTimelineItem = (e) => {
+    e.preventDefault();
+    if (!tlDateInput || !tlTitleInput.trim()) return;
+
+    if (editingTimelineId) {
+      setTimelineItems((prev) =>
+        prev.map((item) =>
+          item.id === editingTimelineId
+            ? {
+                ...item,
+                date: tlDateInput,
+                title: tlTitleInput.trim(),
+                summary: tlSummaryInput.trim(),
+                detail: tlDetailInput.trim(),
+                color: tlColorInput,
+                image: tlImageInput,
+                attachment: tlAttachmentInput
+              }
+            : item
+        )
+      );
+      setSelectedTimelineId(editingTimelineId);
+    } else {
+      const created = {
+        id: `tl-${Date.now()}`,
+        date: tlDateInput,
+        title: tlTitleInput.trim(),
+        summary: tlSummaryInput.trim(),
+        detail: tlDetailInput.trim(),
+        color: tlColorInput,
+        image: tlImageInput,
+        attachment: tlAttachmentInput
       };
+      setTimelineItems((prev) => [...prev, created]);
+      setSelectedTimelineId(created.id);
+    }
 
-      if (!isUnlocked) {
-        return <QuokkaSecurityGate onUnlock={() => setIsUnlocked(true)} isNightMode={isNightMode} />;
-      }
+    setIsTimelineAddFormOpen(false);
+    resetTimelineForm();
+  };
 
-      return (
-        <div
-          className={`min-h-screen w-full font-sans antialiased flex flex-col transition-colors duration-700 ${
-            isNightMode
-              ? 'bg-[#0D2852] text-[#F9F3DF] selection:bg-[#F4DA6B] selection:text-[#0D2852]'
-              : 'bg-[#B9D1DF] text-[#111111] selection:bg-[#111111] selection:text-white'
-          }`}
-        >
+  const handleDeleteTimelineItem = (itemId) => {
+    setTimelineItems((prev) => prev.filter((item) => item.id !== itemId));
+    if (selectedTimelineId === itemId) {
+      setSelectedTimelineId(null);
+    }
+  };
+
+  const handleDownloadDataUrl = (dataUrl, fileName) => {
+    if (!dataUrl) return;
+    const a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = fileName || 'archive-file';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  };
+
+  const formatBytes = (bytes) => {
+    if (!bytes || bytes <= 0) return '';
+    if (bytes < 1024) return `${bytes}B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)}KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)}MB`;
+  };
+
+  if (!isUnlocked) {
+    return (
+      <div className={isNightMode ? 'night-theme' : ''}>
+        <QuokkaSecurityGate onUnlock={() => setIsUnlocked(true)} isNightMode={isNightMode} />
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={`min-h-screen w-full font-sans antialiased flex flex-col transition-colors duration-700 ${
+        isNightMode
+          ? 'night-theme bg-[#0D2852] text-[#F9F3DF] selection:bg-[#F4DA6B] selection:text-[#0D2852]'
+          : 'bg-[#B9D1DF] text-[#111111] selection:bg-[#111111] selection:text-white'
+      }`}
+    >
           {isNightMode && (
             <div className="pointer-events-none fixed inset-0 overflow-hidden z-0">
               <span className="absolute top-12 left-[14%] w-1 h-1 rounded-full bg-white/80" />
@@ -1514,6 +1997,39 @@
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
+                    onClick={() => {
+                      setBackupNotice('');
+                      setSyncCodeDraft(syncRoomCode);
+                      setIsResetModalOpen(true);
+                    }}
+                    title="클라우드 자동 동기화 상태 및 동기화 코드 설정"
+                    className={`px-3 py-1 rounded-full border text-[11px] font-medium transition-all flex items-center gap-1.5 ${
+                      isNightMode
+                        ? 'border-[#F4DA6B]/40 bg-[#153970] text-[#F9F3DF] hover:bg-[#F4DA6B] hover:text-[#0D2852]'
+                        : 'border-[#111111]/20 bg-white/60 hover:bg-[#111111] hover:text-white'
+                    }`}
+                  >
+                    <span
+                      className={`w-2 h-2 rounded-full ${
+                        syncStatus === 'synced'
+                          ? 'bg-emerald-500'
+                          : syncStatus === 'syncing' || syncStatus === 'connecting'
+                          ? 'bg-amber-400 animate-pulse'
+                          : 'bg-rose-400'
+                      }`}
+                    />
+                    <span>
+                      {syncStatus === 'synced'
+                        ? `Auto Sync${lastSyncedTime ? ` · ${lastSyncedTime}` : ''}`
+                        : syncStatus === 'syncing'
+                        ? 'Syncing...'
+                        : syncStatus === 'connecting'
+                        ? 'Connecting...'
+                        : 'Offline'}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
                     onClick={() =>
                       setThemeOverride((prev) =>
                         prev === null
@@ -1546,6 +2062,7 @@
                   <button
                     onClick={() => {
                       setBackupNotice('');
+                      setSyncCodeDraft(syncRoomCode);
                       setIsResetModalOpen(true);
                     }}
                     className={`px-3.5 py-1 rounded-full border text-[11px] font-medium transition-all ${
@@ -1606,6 +2123,25 @@
                         </button>
                       );
                     })}
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsTimelineAddFormOpen(false);
+                        setIsTimelineModalOpen(true);
+                      }}
+                      className={`px-3.5 py-1 rounded-full text-[11px] font-medium border transition-all duration-300 cursor-pointer ${
+                        isNightMode
+                          ? isTimelineModalOpen
+                            ? 'bg-[#F4DA6B] text-[#0D2852] border-[#F4DA6B] font-bold shadow-xs'
+                            : 'border-[#F4DA6B]/35 text-[#F9F3DF]/90 hover:bg-[#F4DA6B] hover:text-[#0D2852] hover:border-[#F4DA6B]'
+                          : isTimelineModalOpen
+                          ? 'bg-[#111111] text-white border-[#111111] shadow-xs'
+                          : 'border-[#111111]/25 text-[#111111]/85 hover:bg-[#111111] hover:text-white hover:border-[#111111]'
+                      }`}
+                    >
+                      timeline
+                    </button>
                   </div>
 
                   {/* 히어로 칩 선택 시 열리는 인라인 미니 패널 */}
@@ -2598,7 +3134,7 @@
                       </span>
                     </div>
 
-                        <div className="flex-1 space-y-1 overflow-y-auto max-h-[86px]">
+                        <FadingCalendarScrollList>
                           {cellNotes.map((note) => {
                             const compactNote =
                               note.text.length > 3 ? `${note.text.slice(0, 3)}...` : note.text;
@@ -2690,7 +3226,7 @@
                               </div>
                             );
                           })}
-                        </div>
+                        </FadingCalendarScrollList>
                       </div>
                     );
                   })}
@@ -3064,10 +3600,44 @@
                 className="bg-[#FAFAFA] border border-black/10 rounded-[28px] max-w-sm w-full p-6 shadow-2xl space-y-4 text-[#111111]"
                 onClick={(e) => e.stopPropagation()}
               >
-                <h3 className="text-base font-bold text-[#111111]">데이터 백업 및 초기화</h3>
+                <h3 className="text-base font-bold text-[#111111]">자동 동기화 · 백업 및 초기화</h3>
                 <p className="text-xs text-[#666666] leading-relaxed">
-                  작성한 퀘스트와 일기를 파일로 백업하거나, 보드를 초기화할 수 있습니다.
+                  같은 동기화 코드를 입력하면 휴대폰과 PC에서도 모든 퀘스트, 일기, 타임라인이 실시간으로 자동 동기화됩니다.
                 </p>
+
+                {/* 클라우드 자동 동기화 코드 설정 */}
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const cleaned = syncCodeDraft.trim();
+                    if (!cleaned) return;
+                    setSyncRoomCode(cleaned);
+                    setBackupNotice(`동기화 채널이 '${cleaned}'(으)로 연결되었어요!`);
+                  }}
+                  className="bg-[#F2EFEA] rounded-2xl p-3.5 space-y-2"
+                >
+                  <div className="flex items-center justify-between text-[11px] font-semibold text-[#111111]">
+                    <span>☁️ 기기 간 자동 동기화 코드</span>
+                    <span className="text-[10px] text-emerald-700 font-bold">
+                      {syncStatus === 'synced' ? '● 실시간 연결됨' : '● 연결 중'}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      value={syncCodeDraft}
+                      onChange={(e) => setSyncCodeDraft(e.target.value)}
+                      placeholder="나만의 동기화 코드 (영문/숫자)"
+                      className="flex-1 bg-white border border-black/15 rounded-full px-3.5 py-1.5 text-xs font-medium text-[#111111] focus:outline-none focus:border-black"
+                    />
+                    <button
+                      type="submit"
+                      className="px-3.5 py-1.5 rounded-full bg-[#111111] text-white text-xs font-medium shrink-0"
+                    >
+                      연결
+                    </button>
+                  </div>
+                </form>
 
                 <div className="space-y-2 pb-3 border-b border-black/8">
                   <button
@@ -3186,6 +3756,717 @@
                         </p>
                       </div>
                     ))
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* MODAL 6: CUTE QUOKKA ARCHIVE TIMELINE */}
+          {isTimelineModalOpen && (
+            <div
+              className="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6"
+              onClick={() => setIsTimelineModalOpen(false)}
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className={`w-full max-w-6xl max-h-[92vh] rounded-[34px] border shadow-2xl flex flex-col overflow-hidden transition-colors ${
+                  isNightMode
+                    ? 'bg-[#0D2852] border-[#F4DA6B]/30 text-[#F9F3DF]'
+                    : 'bg-[#B9D1DF] border-white/75 text-[#111111]'
+                }`}
+              >
+                {/* 타임라인 상단 헤더 */}
+                <div
+                  className={`px-6 py-4 sm:px-8 sm:py-5 border-b flex flex-wrap items-center justify-between gap-3 shrink-0 ${
+                    isNightMode ? 'border-[#F4DA6B]/18 bg-[#123263]/85' : 'border-white/65 bg-white/55'
+                  }`}
+                >
+                  <div className="flex items-center gap-3.5">
+                    {/* 미니 쿼카 배지 */}
+                    <div
+                      className={`w-11 h-11 rounded-[18px] flex items-center justify-center shrink-0 shadow-xs border ${
+                        isNightMode
+                          ? 'bg-[#173E78] border-[#F4DA6B]/35'
+                          : 'bg-[#FAF8F4] border-white'
+                      }`}
+                    >
+                      <svg viewBox="0 0 64 64" className="w-8 h-8">
+                        <circle cx="20" cy="18" r="7" fill="#B88968" />
+                        <circle cx="44" cy="18" r="7" fill="#B88968" />
+                        <circle cx="20" cy="18" r="3.5" fill="#8E6346" />
+                        <circle cx="44" cy="18" r="3.5" fill="#8E6346" />
+                        <ellipse cx="32" cy="35" rx="18" ry="16" fill="#C49674" />
+                        <circle cx="26" cy="31" r="2.2" fill="#1C1512" />
+                        <circle cx="38" cy="31" r="2.2" fill="#1C1512" />
+                        <ellipse cx="32" cy="37" rx="4.2" ry="3.2" fill="#1C1512" />
+                        <path d="M27,42 Q32,46 37,42" fill="none" stroke="#1C1512" strokeWidth="2.2" strokeLinecap="round" />
+                        <circle cx="21" cy="38" r="2.6" fill="#E37C6D" opacity="0.55" />
+                        <circle cx="43" cy="38" r="2.6" fill="#E37C6D" opacity="0.55" />
+                      </svg>
+                    </div>
+                    <div>
+                      <span
+                        className={`text-[10px] font-mono tracking-[0.2em] block ${
+                          isNightMode ? 'text-[#F4DA6B]/85' : 'text-[#1F2D38]/75'
+                        }`}
+                      >
+                        /04 · MEMORY PATH
+                      </span>
+                      <h2
+                        className={`text-xl sm:text-2xl font-bold tracking-tight flex items-center gap-2 ${
+                          isNightMode ? 'text-[#F4DA6B]' : 'text-[#111111]'
+                        }`}
+                      >
+                        <span>Quokka Memory Timeline</span>
+                        <span
+                          className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${
+                            isNightMode
+                              ? 'bg-[#173E78] text-[#F4DA6B] border border-[#F4DA6B]/25'
+                              : 'bg-white/85 text-[#111111]'
+                          }`}
+                        >
+                          {sortedTimelineItems.length}개의 발자국
+                        </span>
+                      </h2>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (isTimelineAddFormOpen) {
+                          setIsTimelineAddFormOpen(false);
+                          resetTimelineForm();
+                        } else {
+                          handleOpenTimelineCreate();
+                        }
+                      }}
+                      className={`px-4 py-2 rounded-full text-xs font-medium transition-all shadow-xs ${
+                        isNightMode
+                          ? 'bg-[#F4DA6B] hover:bg-[#FCE686] text-[#0D2852] font-bold'
+                          : 'bg-[#111111] hover:bg-[#2A2A2A] text-white'
+                      }`}
+                    >
+                      {isTimelineAddFormOpen ? '← 타임라인으로 돌아가기' : '+ 발자국 남기기'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsTimelineModalOpen(false)}
+                      className={`w-8 h-8 rounded-full flex items-center justify-center text-xs transition-colors ${
+                        isNightMode
+                          ? 'bg-[#173E78] text-[#F4DA6B] hover:bg-[#F4DA6B] hover:text-[#0D2852]'
+                          : 'bg-white/85 text-[#111111] hover:bg-[#111111] hover:text-white'
+                      }`}
+                    >
+                      ✕
+                    </button>
+                  </div>
+                </div>
+
+                {/* 본문 영역 */}
+                <div className="flex-1 overflow-y-auto p-5 sm:p-8 space-y-6">
+                  {isTimelineAddFormOpen ? (
+                    /* 기록 추가 / 수정 폼 */
+                    <form
+                      onSubmit={handleSaveTimelineItem}
+                      className={`max-w-2xl mx-auto rounded-[28px] p-5 sm:p-7 border space-y-4 ${
+                        isNightMode
+                          ? 'bg-[#143566]/95 border-[#F4DA6B]/25'
+                          : 'bg-[#FAF8F4]/95 border-white shadow-[0_8px_24px_rgba(25,45,60,0.08)]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between border-b border-current/10 pb-3">
+                        <h3 className="text-sm font-bold">
+                          {editingTimelineId ? '✎ 발자국 기록 수정하기' : '🐾 새로운 발자국 기록 남기기'}
+                        </h3>
+                        <span className="text-[11px] opacity-65">연도 · 날짜순 자동 정렬</span>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="space-y-1">
+                          <label className="text-[11px] font-semibold opacity-80 block">
+                            날짜 (연도·월·일)
+                          </label>
+                          <input
+                            type="date"
+                            required
+                            value={tlDateInput}
+                            onChange={(e) => setTlDateInput(e.target.value)}
+                            className="w-full bg-white text-[#111111] border border-black/15 rounded-full px-4 py-2 text-xs font-medium focus:outline-none focus:ring-1 focus:ring-[#111111]"
+                          />
+                        </div>
+
+                        <div className="space-y-1">
+                          <label className="text-[11px] font-semibold opacity-80 block">
+                            발자국 컬러
+                          </label>
+                          <div className="flex items-center gap-2 py-1.5">
+                            {TIMELINE_NODE_COLORS.map((c) => (
+                              <button
+                                key={c.id}
+                                type="button"
+                                title={c.label}
+                                onClick={() => setTlColorInput(c.id)}
+                                style={{ backgroundColor: c.hex }}
+                                className={`w-6 h-6 rounded-full transition-transform ${
+                                  tlColorInput === c.id
+                                    ? 'scale-125 ring-2 ring-offset-2 ring-[#111111]'
+                                    : 'opacity-70 hover:opacity-100'
+                                }`}
+                              />
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-semibold opacity-80 block">
+                          제목
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={tlTitleInput}
+                          onChange={(e) => setTlTitleInput(e.target.value)}
+                          placeholder="예: 첫 포트폴리오 완성, 제주도 여행 기록..."
+                          className="w-full bg-white text-[#111111] border border-black/15 rounded-full px-4 py-2 text-xs font-medium focus:outline-none focus:ring-1 focus:ring-[#111111]"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-semibold opacity-80 block">
+                          타임라인 짧은 메모 (카드에 보이는 한 줄 요약)
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={90}
+                          value={tlSummaryInput}
+                          onChange={(e) => setTlSummaryInput(e.target.value)}
+                          placeholder="가로 타임라인 카드에 보일 1~2줄 요약 문장을 적어주세요..."
+                          className="w-full bg-white text-[#111111] border border-black/15 rounded-full px-4 py-2 text-xs text-[#111111] focus:outline-none focus:ring-1 focus:ring-[#111111]"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-semibold opacity-80 block">
+                          자세한 이야기 (발자국 원을 눌렀을 때 열리는 상세 기록)
+                        </label>
+                        <textarea
+                          rows={4}
+                          value={tlDetailInput}
+                          onChange={(e) => setTlDetailInput(e.target.value)}
+                          placeholder="그날의 자세한 과정, 느낀 점, 링크나 메모를 자유롭게 적어주세요..."
+                          className="w-full bg-white text-[#111111] border border-black/15 rounded-2xl p-3.5 text-xs leading-relaxed resize-none focus:outline-none focus:ring-1 focus:ring-[#111111]"
+                        />
+                      </div>
+
+                      {/* 사진 및 자료 첨부 */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                        <div className="space-y-2">
+                          <button
+                            type="button"
+                            onClick={() => tlImageFileRef.current?.click()}
+                            className={`w-full py-2 px-4 rounded-full text-xs font-medium border transition-colors ${
+                              isNightMode
+                                ? 'bg-[#194484] border-[#F4DA6B]/30 text-[#F9F3DF] hover:bg-[#F4DA6B] hover:text-[#0D2852]'
+                                : 'bg-[#EFECE6] border-black/10 text-[#111111] hover:bg-[#E2DDD4]'
+                            }`}
+                          >
+                            🖼️ 사진 이미지 첨부
+                          </button>
+                          <input
+                            ref={tlImageFileRef}
+                            type="file"
+                            accept="image/*"
+                            onChange={handleTimelineImageUpload}
+                            className="hidden"
+                          />
+                          {tlImageInput && (
+                            <div className="relative inline-block">
+                              <img
+                                src={tlImageInput}
+                                alt="타임라인 미리보기"
+                                className="h-20 rounded-xl object-cover border border-black/15"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => setTlImageInput(null)}
+                                className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-[#111111] text-white text-[10px] flex items-center justify-center"
+                              >
+                                ✕
+                              </button>
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="space-y-2">
+                          <button
+                            type="button"
+                            onClick={() => tlAttachmentFileRef.current?.click()}
+                            className={`w-full py-2 px-4 rounded-full text-xs font-medium border transition-colors ${
+                              isNightMode
+                                ? 'bg-[#194484] border-[#F4DA6B]/30 text-[#F9F3DF] hover:bg-[#F4DA6B] hover:text-[#0D2852]'
+                                : 'bg-[#EFECE6] border-black/10 text-[#111111] hover:bg-[#E2DDD4]'
+                            }`}
+                          >
+                            📎 자료 파일 첨부 (PDF, 문서, ZIP 등)
+                          </button>
+                          <input
+                            ref={tlAttachmentFileRef}
+                            type="file"
+                            onChange={handleTimelineFileUpload}
+                            className="hidden"
+                          />
+                          {tlAttachmentInput && (
+                            <div className="flex items-center justify-between bg-white text-[#111111] border border-black/10 rounded-xl px-3 py-1.5 text-[11px]">
+                              <span className="truncate font-medium">
+                                📄 {tlAttachmentInput.name} ({formatBytes(tlAttachmentInput.size)})
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setTlAttachmentInput(null)}
+                                className="text-[#D9383A] ml-2 shrink-0"
+                              >
+                                ✕
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-end gap-2 pt-3 border-t border-current/10">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsTimelineAddFormOpen(false);
+                            resetTimelineForm();
+                          }}
+                          className="px-4 py-2 rounded-full text-xs font-medium opacity-75 hover:opacity-100"
+                        >
+                          취소
+                        </button>
+                        <button
+                          type="submit"
+                          className={`px-5 py-2 rounded-full text-xs font-medium ${
+                            isNightMode
+                              ? 'bg-[#F4DA6B] text-[#0D2852] font-bold hover:bg-[#FCE686]'
+                              : 'bg-[#111111] text-white hover:bg-[#2A2A2A]'
+                          }`}
+                        >
+                          저장하기
+                        </button>
+                      </div>
+                    </form>
+                  ) : sortedTimelineItems.length === 0 ? (
+                    <div className="py-16 text-center space-y-3">
+                      <CupQuokkaAccent />
+                      <p className="text-sm font-bold">아직 타임라인에 기록된 순간이 없어요</p>
+                      <p className="text-xs opacity-75">
+                        우측 상단의 &lsquo;+ 발자국 남기기&rsquo; 버튼을 눌러 첫 번째 발자취를 남겨보세요.
+                      </p>
+                    </div>
+                  ) : (
+                    <>
+                      {/* 1) 쿼카 아카이브 톤앤매너에 맞춘 귀엽고 포근한 가로 타임라인 */}
+                      <div
+                        className={`rounded-[30px] border p-5 sm:p-7 overflow-x-auto timeline-horizontal-scroll relative ${
+                          isNightMode
+                            ? 'bg-[#133466]/90 border-[#F4DA6B]/25 shadow-[0_8px_28px_rgba(4,12,28,0.3)]'
+                            : 'bg-[#FAF8F4]/92 border-white shadow-[0_8px_24px_rgba(25,45,60,0.06)]'
+                        }`}
+                      >
+                        <div className="min-w-max px-6 py-3 flex items-center relative">
+                          {/* 좌측 시작 마시멜로 도트 */}
+                          <div
+                            className={`w-3.5 h-3.5 rounded-full shrink-0 z-10 border-2 ${
+                              isNightMode
+                                ? 'bg-[#F4DA6B] border-[#0D2852]'
+                                : 'bg-[#D65A47] border-white shadow-xs'
+                            }`}
+                          />
+
+                          {/* 포근한 스티치 점선 연결선 */}
+                          <div
+                            className={`h-0 flex-1 absolute left-9 right-9 top-1/2 -translate-y-1/2 border-t-2 border-dashed ${
+                              isNightMode ? 'border-[#F4DA6B]/45' : 'border-[#B88968]/55'
+                            }`}
+                          />
+
+                          <div className="flex items-center gap-6 sm:gap-9 px-6 relative z-10">
+                            {sortedTimelineItems.map((item, idx) => {
+                              const isTop = idx % 2 === 0;
+                              const isSelected = selectedTimelineItem?.id === item.id;
+                              const colorObj =
+                                TIMELINE_NODE_COLORS.find((c) => c.id === item.color) ||
+                                TIMELINE_NODE_COLORS[idx % TIMELINE_NODE_COLORS.length];
+                              const [yearPart, monthPart, dayPart] = item.date.split('-');
+
+                              return (
+                                <div
+                                  key={item.id}
+                                  onClick={() => setSelectedTimelineId(item.id)}
+                                  className="w-48 sm:w-52 h-[330px] relative flex flex-col items-center justify-center cursor-pointer group select-none"
+                                >
+                                  {/* 위쪽 카드 (짝수 인덱스) */}
+                                  {isTop ? (
+                                    <>
+                                      <div
+                                        style={
+                                          !isNightMode
+                                            ? {
+                                                backgroundColor: isSelected ? '#FFFFFF' : colorObj.softBg,
+                                                borderColor: isSelected ? colorObj.hex : colorObj.softBorder
+                                              }
+                                            : undefined
+                                        }
+                                        className={`absolute top-0 left-0 right-0 p-3 rounded-[22px] border transition-all duration-300 text-left ${
+                                          isNightMode
+                                            ? isSelected
+                                              ? 'bg-[#1B4684] border-[#F4DA6B] shadow-[0_6px_18px_rgba(4,12,28,0.4)] -translate-y-0.5'
+                                              : 'bg-[#173B72]/85 border-[#F4DA6B]/20 opacity-85 group-hover:opacity-100'
+                                            : isSelected
+                                            ? 'shadow-[0_8px_20px_rgba(25,45,60,0.1)] -translate-y-0.5 ring-1 ring-[#111111]/10'
+                                            : 'opacity-90 group-hover:opacity-100'
+                                        }`}
+                                      >
+                                        <div className="flex items-center justify-between gap-1.5">
+                                          <h4 className="text-xs font-bold truncate">
+                                            {item.title}
+                                          </h4>
+                                          {(item.image || item.attachment) && (
+                                            <span className="text-[10px] shrink-0 bg-white/80 px-1.5 py-0.5 rounded-full">
+                                              {item.image ? '🖼️' : ''}
+                                              {item.attachment ? '📎' : ''}
+                                            </span>
+                                          )}
+                                        </div>
+                                        <p
+                                          className={`text-[10.5px] leading-snug mt-1.5 line-clamp-3 break-keep ${
+                                            isNightMode ? 'text-[#DCE7F7]/85' : 'text-[#4A433D]'
+                                          }`}
+                                        >
+                                          {item.summary || item.detail || '발자국을 눌러 자세히 보기'}
+                                        </p>
+                                      </div>
+
+                                      {/* 카드 하단 꼬리 + 점선 줄기 */}
+                                      <div className="absolute top-[112px] bottom-1/2 flex flex-col items-center">
+                                        <span
+                                          style={{ backgroundColor: colorObj.hex }}
+                                          className="w-2.5 h-2.5 rounded-full shrink-0 border-2 border-white shadow-2xs"
+                                        />
+                                        <span
+                                          style={{ borderColor: colorObj.hex }}
+                                          className="w-0 flex-1 border-l-2 border-dotted opacity-70"
+                                        />
+                                      </div>
+
+                                      {/* 가로선 위 발자국/클릭 원 버튼 */}
+                                      <button
+                                        type="button"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          setSelectedTimelineId(item.id);
+                                        }}
+                                        style={{ backgroundColor: colorObj.hex }}
+                                        title="클릭하여 자세히 보기"
+                                        className={`w-6 h-6 rounded-full z-20 transition-all duration-300 flex items-center justify-center border-2 border-white shadow-sm ${
+                                          isSelected
+                                            ? 'scale-125 ring-4 ring-[#111111]/15'
+                                            : 'group-hover:scale-115'
+                                        }`}
+                                      >
+                                        <span className="w-2 h-2 rounded-full bg-white" />
+                                      </button>
+
+                                      {/* 가로선 아래 캡슐형 연도·날짜 라벨 */}
+                                      <div
+                                        style={
+                                          !isNightMode
+                                            ? { backgroundColor: colorObj.softBg, borderColor: colorObj.softBorder }
+                                            : undefined
+                                        }
+                                        className={`absolute top-[calc(50%+16px)] px-3 py-1 rounded-full border text-center transition-transform ${
+                                          isNightMode
+                                            ? 'bg-[#173B72] border-[#F4DA6B]/25'
+                                            : ''
+                                        } ${isSelected ? 'scale-105' : ''}`}
+                                      >
+                                        <div
+                                          style={{ color: isNightMode ? '#F4DA6B' : colorObj.badgeText }}
+                                          className="text-xs font-extrabold tracking-tight leading-none"
+                                        >
+                                          {yearPart}
+                                        </div>
+                                        <div className="text-[9.5px] font-mono opacity-75 mt-0.5 leading-none">
+                                          {monthPart}.{dayPart}
+                                        </div>
+                                      </div>
+                                    </>
+                                  ) : (
+                                    /* 아래쪽 카드 (홀수 인덱스) */
+                                    <>
+                                      {/* 가로선 위 캡슐형 연도·날짜 라벨 */}
+                                      <div
+                                        style={
+                                          !isNightMode
+                                            ? { backgroundColor: colorObj.softBg, borderColor: colorObj.softBorder }
+                                            : undefined
+                                        }
+                                        className={`absolute bottom-[calc(50%+16px)] px-3 py-1 rounded-full border text-center transition-transform ${
+                                          isNightMode
+                                            ? 'bg-[#173B72] border-[#F4DA6B]/25'
+                                            : ''
+                                        } ${isSelected ? 'scale-105' : ''}`}
+                                      >
+                                        <div
+                                          style={{ color: isNightMode ? '#F4DA6B' : colorObj.badgeText }}
+                                          className="text-xs font-extrabold tracking-tight leading-none"
+                                        >
+                                          {yearPart}
+                                        </div>
+                                        <div className="text-[9.5px] font-mono opacity-75 mt-0.5 leading-none">
+                                          {monthPart}.{dayPart}
+                                        </div>
+                                      </div>
+
+                                      {/* 가로선 위 발자국/클릭 원 버튼 */}
+                                      <button
+                                        type="button"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          setSelectedTimelineId(item.id);
+                                        }}
+                                        style={{ backgroundColor: colorObj.hex }}
+                                        title="클릭하여 자세히 보기"
+                                        className={`w-6 h-6 rounded-full z-20 transition-all duration-300 flex items-center justify-center border-2 border-white shadow-sm ${
+                                          isSelected
+                                            ? 'scale-125 ring-4 ring-[#111111]/15'
+                                            : 'group-hover:scale-115'
+                                        }`}
+                                      >
+                                        <span className="w-2 h-2 rounded-full bg-white" />
+                                      </button>
+
+                                      {/* 점선 줄기 + 카드 상단 꼬리 */}
+                                      <div className="absolute top-1/2 bottom-[112px] flex flex-col items-center">
+                                        <span
+                                          style={{ borderColor: colorObj.hex }}
+                                          className="w-0 flex-1 border-l-2 border-dotted opacity-70"
+                                        />
+                                        <span
+                                          style={{ backgroundColor: colorObj.hex }}
+                                          className="w-2.5 h-2.5 rounded-full shrink-0 border-2 border-white shadow-2xs"
+                                        />
+                                      </div>
+
+                                      {/* 하단 카드 */}
+                                      <div
+                                        style={
+                                          !isNightMode
+                                            ? {
+                                                backgroundColor: isSelected ? '#FFFFFF' : colorObj.softBg,
+                                                borderColor: isSelected ? colorObj.hex : colorObj.softBorder
+                                              }
+                                            : undefined
+                                        }
+                                        className={`absolute bottom-0 left-0 right-0 p-3 rounded-[22px] border transition-all duration-300 text-left ${
+                                          isNightMode
+                                            ? isSelected
+                                              ? 'bg-[#1B4684] border-[#F4DA6B] shadow-[0_6px_18px_rgba(4,12,28,0.4)] translate-y-0.5'
+                                              : 'bg-[#173B72]/85 border-[#F4DA6B]/20 opacity-85 group-hover:opacity-100'
+                                            : isSelected
+                                            ? 'shadow-[0_8px_20px_rgba(25,45,60,0.1)] translate-y-0.5 ring-1 ring-[#111111]/10'
+                                            : 'opacity-90 group-hover:opacity-100'
+                                        }`}
+                                      >
+                                        <div className="flex items-center justify-between gap-1.5">
+                                          <h4 className="text-xs font-bold truncate">
+                                            {item.title}
+                                          </h4>
+                                          {(item.image || item.attachment) && (
+                                            <span className="text-[10px] shrink-0 bg-white/80 px-1.5 py-0.5 rounded-full">
+                                              {item.image ? '🖼️' : ''}
+                                              {item.attachment ? '📎' : ''}
+                                            </span>
+                                          )}
+                                        </div>
+                                        <p
+                                          className={`text-[10.5px] leading-snug mt-1.5 line-clamp-3 break-keep ${
+                                            isNightMode ? 'text-[#DCE7F7]/85' : 'text-[#4A433D]'
+                                          }`}
+                                        >
+                                          {item.summary || item.detail || '발자국을 눌러 자세히 보기'}
+                                        </p>
+                                      </div>
+                                    </>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+
+                          {/* 우측 끝 사과/별빛 도트 */}
+                          <div
+                            className={`w-3.5 h-3.5 rounded-full shrink-0 z-10 border-2 ${
+                              isNightMode
+                                ? 'bg-[#F4DA6B] border-[#0D2852]'
+                                : 'bg-[#D65A47] border-white shadow-xs'
+                            }`}
+                          />
+                        </div>
+                      </div>
+
+                      {/* 2) 선택된 원(노드)의 상세 보기 & 사진/자료 다운로드 카드 */}
+                      {selectedTimelineItem && (() => {
+                        const activeColor =
+                          TIMELINE_NODE_COLORS.find((c) => c.id === selectedTimelineItem.color) ||
+                          TIMELINE_NODE_COLORS[0];
+
+                        return (
+                          <div
+                            style={
+                              !isNightMode
+                                ? { borderColor: activeColor.softBorder }
+                                : undefined
+                            }
+                            className={`rounded-[28px] border p-5 sm:p-7 transition-all ${
+                              isNightMode
+                                ? 'bg-[#143566]/95 border-[#F4DA6B]/25'
+                                : 'bg-[#FAF8F4] shadow-[0_8px_24px_rgba(25,45,60,0.06)]'
+                            }`}
+                          >
+                            <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-current/10">
+                              <div className="space-y-1.5">
+                                <div className="flex items-center gap-2">
+                                  <span
+                                    style={
+                                      !isNightMode
+                                        ? {
+                                            backgroundColor: activeColor.softBg,
+                                            color: activeColor.badgeText,
+                                            borderColor: activeColor.softBorder
+                                          }
+                                        : undefined
+                                    }
+                                    className={`px-3 py-0.5 rounded-full text-[11px] font-bold border inline-flex items-center gap-1.5 ${
+                                      isNightMode ? 'bg-[#1B4684] text-[#F4DA6B] border-[#F4DA6B]/30' : ''
+                                    }`}
+                                  >
+                                    <span
+                                      style={{ backgroundColor: activeColor.hex }}
+                                      className="w-2 h-2 rounded-full inline-block"
+                                    />
+                                    <span>{formatReadableDate(selectedTimelineItem.date)}</span>
+                                  </span>
+                                </div>
+                                <h3 className="text-lg sm:text-xl font-bold">
+                                  {selectedTimelineItem.title}
+                                </h3>
+                                {selectedTimelineItem.summary && (
+                                  <p className="text-xs font-medium opacity-75">
+                                    {selectedTimelineItem.summary}
+                                  </p>
+                                )}
+                              </div>
+
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenTimelineEdit(selectedTimelineItem)}
+                                  className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors ${
+                                    isNightMode
+                                      ? 'bg-[#1B4684] text-[#F4DA6B] hover:bg-[#F4DA6B] hover:text-[#0D2852]'
+                                      : 'bg-[#EFECE6] text-[#111111] hover:bg-[#111111] hover:text-white'
+                                  }`}
+                                >
+                                  ✎ 수정
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteTimelineItem(selectedTimelineItem.id)}
+                                  className="px-3.5 py-1.5 rounded-full text-xs font-medium bg-[#D65A47]/15 text-[#B53A28] hover:bg-[#D65A47] hover:text-white transition-colors"
+                                >
+                                  🗑 삭제
+                                </button>
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 pt-4 items-start">
+                              <div
+                                className={`${
+                                  selectedTimelineItem.image ? 'lg:col-span-7' : 'lg:col-span-12'
+                                } space-y-4`}
+                              >
+                                <p className="text-xs sm:text-sm leading-relaxed whitespace-pre-wrap break-keep opacity-90">
+                                  {selectedTimelineItem.detail ||
+                                    selectedTimelineItem.summary ||
+                                    '작성된 상세 설명이 없습니다.'}
+                                </p>
+
+                                {/* 첨부된 사진 및 자료 다운로드 바 */}
+                                {(selectedTimelineItem.image || selectedTimelineItem.attachment) && (
+                                  <div className="flex flex-wrap items-center gap-2 pt-2">
+                                    {selectedTimelineItem.image && (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          handleDownloadDataUrl(
+                                            selectedTimelineItem.image,
+                                            `timeline-photo-${selectedTimelineItem.date}.png`
+                                          )
+                                        }
+                                        className={`px-4 py-2 rounded-full text-xs font-medium transition-colors flex items-center gap-1.5 ${
+                                          isNightMode
+                                            ? 'bg-[#F4DA6B] text-[#0D2852] font-bold hover:bg-[#FCE686]'
+                                            : 'bg-[#111111] text-white hover:bg-[#2A2A2A]'
+                                        }`}
+                                      >
+                                        <span>⬇ 첨부 사진 다운로드</span>
+                                      </button>
+                                    )}
+
+                                    {selectedTimelineItem.attachment && (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          handleDownloadDataUrl(
+                                            selectedTimelineItem.attachment.dataUrl,
+                                            selectedTimelineItem.attachment.name
+                                          )
+                                        }
+                                        className={`px-4 py-2 rounded-full text-xs font-medium border transition-colors flex items-center gap-1.5 ${
+                                          isNightMode
+                                            ? 'bg-[#194484] border-[#F4DA6B]/40 text-[#F9F3DF] hover:bg-[#F4DA6B] hover:text-[#0D2852]'
+                                            : 'bg-[#EFECE6] border-black/15 text-[#111111] hover:bg-[#111111] hover:text-white'
+                                        }`}
+                                      >
+                                        <span>
+                                          ⬇ 자료 다운로드: {selectedTimelineItem.attachment.name}{' '}
+                                          ({formatBytes(selectedTimelineItem.attachment.size)})
+                                        </span>
+                                      </button>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+
+                              {selectedTimelineItem.image && (
+                                <div className="lg:col-span-5">
+                                  <img
+                                    src={selectedTimelineItem.image}
+                                    alt={selectedTimelineItem.title}
+                                    className="w-full max-h-64 object-cover rounded-[22px] border border-black/10 shadow-xs"
+                                  />
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })()}
+                    </>
                   )}
                 </div>
               </div>
