@@ -12,22 +12,6 @@
   <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
   <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-
-    window.__QUOKKA_FB__ = {
-      initializeApp,
-      getAuth,
-      signInAnonymously,
-      signInWithCustomToken,
-      getFirestore,
-      doc,
-      setDoc,
-      onSnapshot
-    };
-  </script>
   <style>
     @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
     body {
@@ -37,7 +21,7 @@
       padding: 0;
     }
 
-    /* 첫 번째 이미지 스타일: 초슬림 중앙 헤어라인 트랙 + 캡슐형 스크롤 핸들 */
+    /* 초슬림 중앙 헤어라인 트랙 + 캡슐형 스크롤 핸들 */
     * {
       scrollbar-width: thin;
       scrollbar-color: rgba(45, 45, 45, 0.72) transparent;
@@ -768,46 +752,46 @@
       return FOLDER_COLORS.find((c) => c.id === colorId) || FOLDER_COLORS[0];
     }
 
-    const SYNC_CHANNEL_KEY = 'quokka_quest_sync_channel_v1';
+    const LOCAL_STORAGE_KEY = 'quokka_quest_local_archive_v1';
+
+    function loadLocalArchiveState() {
+      try {
+        const raw = window.localStorage.getItem(LOCAL_STORAGE_KEY);
+        if (!raw) return null;
+        return JSON.parse(raw);
+      } catch (e) {
+        return null;
+      }
+    }
 
     const TIMELINE_NODE_COLORS = [
-      { id: 'quokka', label: '쿼카 브라운', hex: '#B88968', softBg: '#F6EDE4', softBorder: '#DEC8B4', badgeText: '#6B472B' },
-      { id: 'apple', label: '사과 코랄', hex: '#D65A47', softBg: '#FBEAE6', softBorder: '#EABDB4', badgeText: '#8C2F21' },
-      { id: 'butter', label: '버터 옐로우', hex: '#E0AE38', softBg: '#FDF5DF', softBorder: '#EAD39B', badgeText: '#7D5A0D' },
-      { id: 'sky', label: '하늘 스카이', hex: '#639AC2', softBg: '#E7F1F8', softBorder: '#BCD4E6', badgeText: '#285272' },
-      { id: 'sage', label: '세이지 리프', hex: '#789E68', softBg: '#EAF2E6', softBorder: '#C1D6B8', badgeText: '#335227' },
-      { id: 'lavender', label: '소프트 라벤더', hex: '#8E82B8', softBg: '#EFEBF7', softBorder: '#CCC3E3', badgeText: '#493D70' }
+      { id: 'quokka', label: '쿼카 브라운', hex: '#B88966', softBg: 'bg-[#F5EAE0] border-[#DFC7B2] text-[#4A2E16]' },
+      { id: 'apple', label: '사과 코랄', hex: '#D96452', softBg: 'bg-[#F9E7E3] border-[#E7BBB2] text-[#5C2118]' },
+      { id: 'butter', label: '버터 옐로우', hex: '#E3B842', softBg: 'bg-[#FDF5DB] border-[#EAD695] text-[#4F3B08]' },
+      { id: 'sky', label: '하늘 스카이', hex: '#639EC2', softBg: 'bg-[#E5F1F8] border-[#B6D4E6] text-[#183B52]' },
+      { id: 'sage', label: '세이지 그린', hex: '#779E7B', softBg: 'bg-[#E7F2E8] border-[#BBD3BD] text-[#1F3D23]' },
+      { id: 'berry', label: '라벤더 베리', hex: '#8F82B8', softBg: 'bg-[#EDEAF6] border-[#C9C1E2] text-[#2C234A]' }
     ];
 
     const DEFAULT_TIMELINE_ITEMS = [
       {
         id: 'tl-init-1',
-        date: '2026-03-02',
-        title: '새로운 아카이브 시작',
-        summary: '쿼카 퀘스트 아카이브를 열고 첫 번째 루틴과 목표를 정리하기 시작했습니다.',
-        detail: '하루의 작은 성취들을 차곡차곡 기록하고, 중요한 순간들을 타임라인으로 남기기 위해 나만의 작업 공간을 세팅했습니다.',
+        year: '2026',
+        date: '2026-01-01',
+        title: 'Quokka Quest 시작',
+        summary: '나만의 아카이브 캘린더와 작은 습관 기록을 처음 열었습니다.',
+        detail: '매일의 작은 퀘스트와 감정을 기록하며 차곡차곡 쌓아가는 첫 발걸음입니다.',
         color: 'quokka',
-        image: null,
         attachment: null
       },
       {
         id: 'tl-init-2',
-        date: '2026-07-15',
-        title: '여름 집중 프로젝트',
-        summary: '매일 30분씩 꾸준히 몰입하며 핵심 작업의 초안을 완성했습니다.',
-        detail: '작은 분량이라도 매일 이어가는 리듬 덕분에 중간에 포기하지 않고 끝까지 완주할 수 있었습니다.',
+        year: '2026',
+        date: '2026-06-15',
+        title: '상반기 회고 & 영감 수집',
+        summary: '좋아하는 책과 사진, 영감을 한곳에 모으기 시작했어요.',
+        detail: '기억하고 싶은 순간들과 자료를 타임라인 위에 남겨 언제든 다시 꺼내볼 수 있도록 정리했습니다.',
         color: 'apple',
-        image: null,
-        attachment: null
-      },
-      {
-        id: 'tl-init-3',
-        date: '2026-12-06',
-        title: '연말 회고 & 타임라인 기록',
-        summary: '올 한 해 걸어온 발자취를 한눈에 돌아보며 다음 계절을 준비합니다.',
-        detail: '사진과 자료들을 함께 보관해두니 그날의 공기와 기분까지 생생하게 다시 꺼내볼 수 있습니다.',
-        color: 'butter',
-        image: null,
         attachment: null
       }
     ];
@@ -823,50 +807,48 @@
       return hour >= 22 || hour < 8;
     }
 
-    // 캘린더 셀 내부 스크롤 시 상/하단 그라데이션 페이드 마스크 적용 컴포넌트
+    // 캘린더 셀 내부: 스크롤 시 상·하단이 자연스럽게 그라데이션 페이드 처리되는 스크롤 컨테이너
     function FadingCalendarScrollList({ children }) {
       const listRef = useRef(null);
       const [fadeState, setFadeState] = useState({ top: false, bottom: false });
 
-      const updateFade = () => {
+      const updateFadeMask = () => {
         const el = listRef.current;
         if (!el) return;
-        const hasOverflow = el.scrollHeight > el.clientHeight + 2;
-        if (!hasOverflow) {
+        const canScroll = el.scrollHeight > el.clientHeight + 2;
+        if (!canScroll) {
           setFadeState((prev) => (prev.top || prev.bottom ? { top: false, bottom: false } : prev));
           return;
         }
-        const showTop = el.scrollTop > 3;
-        const showBottom = el.scrollTop + el.clientHeight < el.scrollHeight - 3;
+        const hasTop = el.scrollTop > 3;
+        const hasBottom = el.scrollTop + el.clientHeight < el.scrollHeight - 3;
         setFadeState((prev) =>
-          prev.top === showTop && prev.bottom === showBottom
-            ? prev
-            : { top: showTop, bottom: showBottom }
+          prev.top === hasTop && prev.bottom === hasBottom ? prev : { top: hasTop, bottom: hasBottom }
         );
       };
 
       useEffect(() => {
-        updateFade();
+        updateFadeMask();
       });
 
-      const maskImage =
+      const maskValue =
         fadeState.top && fadeState.bottom
-          ? 'linear-gradient(to bottom, transparent 0%, black 16%, black 84%, transparent 100%)'
+          ? 'linear-gradient(to bottom, transparent 0%, black 18%, black 82%, transparent 100%)'
           : fadeState.top
-          ? 'linear-gradient(to bottom, transparent 0%, black 18%, black 100%)'
+          ? 'linear-gradient(to bottom, transparent 0%, black 20%, black 100%)'
           : fadeState.bottom
-          ? 'linear-gradient(to bottom, black 0%, black 82%, transparent 100%)'
+          ? 'linear-gradient(to bottom, black 0%, black 80%, transparent 100%)'
           : 'none';
 
       return (
         <div
           ref={listRef}
-          onScroll={updateFade}
+          onScroll={updateFadeMask}
           style={{
-            maskImage,
-            WebkitMaskImage: maskImage
+            WebkitMaskImage: maskValue,
+            maskImage: maskValue
           }}
-          className="calendar-cell-scroll flex-1 space-y-1 overflow-y-auto max-h-[86px] pr-0.5"
+          className="flex-1 space-y-1 overflow-y-auto max-h-[86px] calendar-cell-scroll pr-0.5"
         >
           {children}
         </div>
@@ -875,6 +857,8 @@
 
     function App() {
       const [isUnlocked, setIsUnlocked] = useState(false);
+
+      // 오후 10시 ~ 오전 8시 자동 야간 모드 + 수동 전환 지원
       const [themeOverride, setThemeOverride] = useState(null);
       const [autoIsNight, setAutoIsNight] = useState(() => checkIsNightWindow());
 
@@ -887,27 +871,84 @@
 
       const isNightMode = themeOverride !== null ? themeOverride === 'night' : autoIsNight;
 
+      useEffect(() => {
+        if (isNightMode) {
+          document.documentElement.classList.add('night-theme');
+        } else {
+          document.documentElement.classList.remove('night-theme');
+        }
+      }, [isNightMode]);
+
       const [viewDate, setViewDate] = useState(() => {
         const now = new Date();
         return { year: now.getFullYear(), month: now.getMonth() };
       });
 
       const dailyFortune = useMemo(() => getDailyFortune(), []);
+      const initialLocalState = useMemo(() => loadLocalArchiveState(), []);
 
-      // 클라우드 실시간 자동 동기화 상태
-      const [syncStatus, setSyncStatus] = useState('connecting'); // 'connecting' | 'synced' | 'syncing' | 'offline'
-      const [lastSyncedTime, setLastSyncedTime] = useState('');
-      const [syncRoomCode, setSyncRoomCode] = useState('quokka-personal-archive');
-      const [syncCodeDraft, setSyncCodeDraft] = useState('quokka-personal-archive');
-      const [fbContext, setFbContext] = useState(null);
-      const isApplyingRemoteRef = useRef(false);
-      const hasLoadedInitialRemoteRef = useRef(false);
-      const syncSaveTimerRef = useRef(null);
+      const [folders, setFolders] = useState(() =>
+        Array.isArray(initialLocalState?.folders) && initialLocalState.folders.length > 0
+          ? initialLocalState.folders
+          : DEFAULT_FOLDERS
+      );
+      const [quests, setQuests] = useState(() =>
+        Array.isArray(initialLocalState?.quests) ? initialLocalState.quests : DEFAULT_QUESTS
+      );
+      const [dayNotes, setDayNotes] = useState(() =>
+        initialLocalState?.dayNotes && typeof initialLocalState.dayNotes === 'object'
+          ? initialLocalState.dayNotes
+          : {}
+      );
+      const [dailyDiaries, setDailyDiaries] = useState(() =>
+        initialLocalState?.dailyDiaries && typeof initialLocalState.dailyDiaries === 'object'
+          ? initialLocalState.dailyDiaries
+          : {}
+      );
+      const [heroNotes, setHeroNotes] = useState(() =>
+        Array.isArray(initialLocalState?.heroNotes) ? initialLocalState.heroNotes : []
+      );
+      const [quokkaQnaList, setQuokkaQnaList] = useState(() =>
+        Array.isArray(initialLocalState?.quokkaQnaList) ? initialLocalState.quokkaQnaList : []
+      );
+      const [secretGoals, setSecretGoals] = useState(() =>
+        Array.isArray(initialLocalState?.secretGoals) ? initialLocalState.secretGoals : []
+      );
+      const [timelineItems, setTimelineItems] = useState(() =>
+        Array.isArray(initialLocalState?.timelineItems)
+          ? initialLocalState.timelineItems
+          : DEFAULT_TIMELINE_ITEMS
+      );
 
-      const [folders, setFolders] = useState(DEFAULT_FOLDERS);
-      const [quests, setQuests] = useState(DEFAULT_QUESTS);
-      const [dayNotes, setDayNotes] = useState({});
-      const [dailyDiaries, setDailyDiaries] = useState({});
+      // 브라우저 localStorage 자동 영구 저장 (깃허브 페이지/모바일/PC 새로고침 시 완벽 유지)
+      useEffect(() => {
+        try {
+          window.localStorage.setItem(
+            LOCAL_STORAGE_KEY,
+            JSON.stringify({
+              folders,
+              quests,
+              dayNotes,
+              dailyDiaries,
+              heroNotes,
+              quokkaQnaList,
+              secretGoals,
+              timelineItems
+            })
+          );
+        } catch (err) {
+          console.error('로컬 저장 오류:', err);
+        }
+      }, [
+        folders,
+        quests,
+        dayNotes,
+        dailyDiaries,
+        heroNotes,
+        quokkaQnaList,
+        secretGoals,
+        timelineItems
+      ]);
 
       const [selectedFolderId, setSelectedFolderId] = useState('ALL');
       const [hideAssigned, setHideAssigned] = useState(false);
@@ -941,11 +982,27 @@
       const [isDiaryArchiveOpen, setIsDiaryArchiveOpen] = useState(false);
       const [hoveredCellPos, setHoveredCellPos] = useState(null);
 
+      // 히어로 4개 인터랙티브 칩 ('note' | 'quest' | 'recommend' | 'flow' | null)
       const [activeHeroTab, setActiveHeroTab] = useState(null);
       const [isAssignPickerVisible, setIsAssignPickerVisible] = useState(false);
 
+      // Timeline 대형 모달 상태
+      const [isTimelineModalOpen, setIsTimelineModalOpen] = useState(false);
+      const [selectedTimelineId, setSelectedTimelineId] = useState(null);
+      const [isTimelineAddFormOpen, setIsTimelineAddFormOpen] = useState(false);
+      const [tlDateInput, setTlDateInput] = useState(() => {
+        const now = new Date();
+        return toDateKey(now.getFullYear(), now.getMonth(), now.getDate());
+      });
+      const [tlTitleInput, setTlTitleInput] = useState('');
+      const [tlSummaryInput, setTlSummaryInput] = useState('');
+      const [tlDetailInput, setTlDetailInput] = useState('');
+      const [tlColorInput, setTlColorInput] = useState('quokka');
+      const [tlAttachmentInput, setTlAttachmentInput] = useState(null);
+      const [editingTimelineId, setEditingTimelineId] = useState(null);
+      const tlFileRef = useRef(null);
+
       // note 탭 상태
-      const [heroNotes, setHeroNotes] = useState([]);
       const [noteTitleInput, setNoteTitleInput] = useState('');
       const [noteBodyInput, setNoteBodyInput] = useState('');
       const [notePhotoInput, setNotePhotoInput] = useState('');
@@ -954,7 +1011,6 @@
       const notePhotoFileRef = useRef(null);
 
       // quest 탭 상태
-      const [quokkaQnaList, setQuokkaQnaList] = useState([]);
       const [quokkaAnswerInput, setQuokkaAnswerInput] = useState('');
       const [expandedQnaId, setExpandedQnaId] = useState(null);
       const [qnaPage, setQnaPage] = useState(1);
@@ -967,22 +1023,6 @@
       // flow 탭 상태
       const [flowMoodState, setFlowMoodState] = useState('tired');
 
-      // timeline 모달 및 데이터 상태
-      const [timelineItems, setTimelineItems] = useState(DEFAULT_TIMELINE_ITEMS);
-      const [isTimelineModalOpen, setIsTimelineModalOpen] = useState(false);
-      const [selectedTimelineId, setSelectedTimelineId] = useState(null);
-      const [isTimelineAddFormOpen, setIsTimelineAddFormOpen] = useState(false);
-      const [editingTimelineId, setEditingTimelineId] = useState(null);
-      const [tlDateInput, setTlDateInput] = useState(() => toDateKey(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()));
-      const [tlTitleInput, setTlTitleInput] = useState('');
-      const [tlSummaryInput, setTlSummaryInput] = useState('');
-      const [tlDetailInput, setTlDetailInput] = useState('');
-      const [tlColorInput, setTlColorInput] = useState('quokka');
-      const [tlImageInput, setTlImageInput] = useState(null);
-      const [tlAttachmentInput, setTlAttachmentInput] = useState(null);
-      const tlImageFileRef = useRef(null);
-      const tlAttachmentFileRef = useRef(null);
-
       // Workspace 우측 드래그 비밀 목표 서랍 상태
       const [workspacePullX, setWorkspacePullX] = useState(0);
       const [isDraggingWorkspace, setIsDraggingWorkspace] = useState(false);
@@ -990,7 +1030,6 @@
       const [isSecretUnlocked, setIsSecretUnlocked] = useState(false);
       const [secretPasswordInput, setSecretPasswordInput] = useState('');
       const [secretPasswordError, setSecretPasswordError] = useState('');
-      const [secretGoals, setSecretGoals] = useState([]);
       const [newSecretGoalText, setNewSecretGoalText] = useState('');
       const [editingSecretGoalId, setEditingSecretGoalId] = useState(null);
       const [editingSecretGoalText, setEditingSecretGoalText] = useState('');
@@ -1002,177 +1041,14 @@
       const hoverIntentTimerRef = useRef(null);
       const hoverLeaveTimerRef = useRef(null);
 
-      // 1) 클라우드 인증 초기화 (Auth Before Queries)
       useEffect(() => {
-        let cancelled = false;
-        const initSyncAuth = async () => {
-          try {
-            let tries = 0;
-            while (!window.__QUOKKA_FB__ && tries < 40) {
-              await new Promise((r) => setTimeout(r, 100));
-              tries++;
-            }
-            const fb = window.__QUOKKA_FB__;
-            if (!fb || typeof __firebase_config === 'undefined') {
-              if (!cancelled) setSyncStatus('offline');
-              return;
-            }
-            const firebaseConfig = JSON.parse(__firebase_config);
-            const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
-            const app = fb.initializeApp(firebaseConfig);
-            const auth = fb.getAuth(app);
-            const db = fb.getFirestore(app);
-
-            if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-              await fb.signInWithCustomToken(auth, __initial_auth_token);
-            } else {
-              await fb.signInAnonymously(auth);
-            }
-
-            if (!cancelled && auth.currentUser) {
-              setFbContext({ fb, db, appId, user: auth.currentUser });
-            }
-          } catch (err) {
-            console.error('Sync auth failed:', err);
-            if (!cancelled) setSyncStatus('offline');
-          }
-        };
-        initSyncAuth();
-        return () => {
-          cancelled = true;
-        };
-      }, []);
-
-      // 2) 실시간 양방향 동기화 구독 (onSnapshot)
-      useEffect(() => {
-        if (!fbContext || !fbContext.user) return;
-        const { fb, db, appId, user } = fbContext;
-        if (!user) return;
-
-        hasLoadedInitialRemoteRef.current = false;
-        setSyncStatus('connecting');
-
-        const safeRoomId = (syncRoomCode || 'quokka-personal-archive')
-          .trim()
-          .replace(/[^a-zA-Z0-9_-]/g, '_');
-
-        const archiveDocRef = fb.doc(
-          db,
-          'artifacts',
-          appId,
-          'public',
-          'data',
-          'quokka_archives',
-          safeRoomId
-        );
-
-        const unsubscribe = fb.onSnapshot(
-          archiveDocRef,
-          (snapshot) => {
-            if (snapshot.exists()) {
-              const data = snapshot.data();
-              isApplyingRemoteRef.current = true;
-              if (Array.isArray(data.folders) && data.folders.length > 0) setFolders(data.folders);
-              if (Array.isArray(data.quests)) setQuests(data.quests);
-              if (data.dayNotes && typeof data.dayNotes === 'object') setDayNotes(data.dayNotes);
-              if (data.dailyDiaries && typeof data.dailyDiaries === 'object') setDailyDiaries(data.dailyDiaries);
-              if (Array.isArray(data.heroNotes)) setHeroNotes(data.heroNotes);
-              if (Array.isArray(data.quokkaQnaList)) setQuokkaQnaList(data.quokkaQnaList);
-              if (Array.isArray(data.secretGoals)) setSecretGoals(data.secretGoals);
-              if (Array.isArray(data.timelineItems)) setTimelineItems(data.timelineItems);
-
-              setTimeout(() => {
-                isApplyingRemoteRef.current = false;
-                hasLoadedInitialRemoteRef.current = true;
-              }, 80);
-            } else {
-              hasLoadedInitialRemoteRef.current = true;
-            }
-
-            const now = new Date();
-            const hh = String(now.getHours()).padStart(2, '0');
-            const mm = String(now.getMinutes()).padStart(2, '0');
-            setLastSyncedTime(`${hh}:${mm}`);
-            setSyncStatus('synced');
-          },
-          (error) => {
-            console.error('Snapshot sync error:', error);
-            setSyncStatus('offline');
-          }
-        );
-
-        return () => unsubscribe();
-      }, [fbContext, syncRoomCode]);
-
-      // 3) 로컬 상태 변경 시 클라우드 자동 업로드 (디바운스 적용)
-      useEffect(() => {
-        if (!fbContext || !fbContext.user) return;
-        if (!hasLoadedInitialRemoteRef.current || isApplyingRemoteRef.current) return;
-
-        setSyncStatus('syncing');
-        if (syncSaveTimerRef.current) clearTimeout(syncSaveTimerRef.current);
-
-        syncSaveTimerRef.current = setTimeout(async () => {
-          try {
-            const { fb, db, appId, user } = fbContext;
-            if (!user) return;
-
-            const safeRoomId = (syncRoomCode || 'quokka-personal-archive')
-              .trim()
-              .replace(/[^a-zA-Z0-9_-]/g, '_');
-
-            const archiveDocRef = fb.doc(
-              db,
-              'artifacts',
-              appId,
-              'public',
-              'data',
-              'quokka_archives',
-              safeRoomId
-            );
-
-            await fb.setDoc(
-              archiveDocRef,
-              {
-                folders,
-                quests,
-                dayNotes,
-                dailyDiaries,
-                heroNotes,
-                quokkaQnaList,
-                secretGoals,
-                timelineItems,
-                updatedAt: new Date().toISOString()
-              },
-              { merge: true }
-            );
-
-            const now = new Date();
-            const hh = String(now.getHours()).padStart(2, '0');
-            const mm = String(now.getMinutes()).padStart(2, '0');
-            setLastSyncedTime(`${hh}:${mm}`);
-            setSyncStatus('synced');
-          } catch (err) {
-            console.error('Auto sync upload error:', err);
-            setSyncStatus('offline');
-          }
-        }, 550);
-
-        return () => {
-          if (syncSaveTimerRef.current) clearTimeout(syncSaveTimerRef.current);
-        };
-      }, [
-        fbContext,
-        syncRoomCode,
-        folders,
-        quests,
-        dayNotes,
-        dailyDiaries,
-        heroNotes,
-        quokkaQnaList,
-        secretGoals,
-        timelineItems
-      ]);
+        if (!folders.some((f) => f.id === quickQuestFolderId) && folders.length > 0) {
+          setQuickQuestFolderId(folders[0].id);
+        }
+        if (selectedFolderId !== 'ALL' && !folders.some((f) => f.id === selectedFolderId)) {
+          setSelectedFolderId('ALL');
+        }
+      }, [folders, quickQuestFolderId, selectedFolderId]);
 
       const calendarDays = useMemo(() => {
         const { year, month } = viewDate;
@@ -1264,6 +1140,111 @@
         () => quests.filter((q) => q.completed && q.assignedDate === todayKey).length,
         [quests, todayKey]
       );
+
+      // 연도·날짜 오름차순 정렬된 타임라인 목록
+      const sortedTimelineItems = useMemo(() => {
+        return [...timelineItems].sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+      }, [timelineItems]);
+
+      const selectedTimelineItem = useMemo(
+        () => sortedTimelineItems.find((item) => item.id === selectedTimelineId) || null,
+        [sortedTimelineItems, selectedTimelineId]
+      );
+
+      const handleTimelineFileUpload = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          setTlAttachmentInput({
+            name: file.name,
+            type: file.type || 'application/octet-stream',
+            size: file.size,
+            dataUrl: String(ev.target?.result || '')
+          });
+        };
+        reader.readAsDataURL(file);
+        e.target.value = '';
+      };
+
+      const resetTimelineForm = () => {
+        setTlDateInput(todayKey);
+        setTlTitleInput('');
+        setTlSummaryInput('');
+        setTlDetailInput('');
+        setTlColorInput('quokka');
+        setTlAttachmentInput(null);
+        setEditingTimelineId(null);
+      };
+
+      const handleSaveTimelineItem = (e) => {
+        e.preventDefault();
+        if (!tlTitleInput.trim()) return;
+        const safeDate = tlDateInput || todayKey;
+        const yearStr = safeDate.split('-')[0] || String(new Date().getFullYear());
+
+        if (editingTimelineId) {
+          setTimelineItems((prev) =>
+            prev.map((item) =>
+              item.id === editingTimelineId
+                ? {
+                    ...item,
+                    year: yearStr,
+                    date: safeDate,
+                    title: tlTitleInput.trim(),
+                    summary: tlSummaryInput.trim(),
+                    detail: tlDetailInput.trim(),
+                    color: tlColorInput,
+                    attachment: tlAttachmentInput
+                  }
+                : item
+            )
+          );
+          setSelectedTimelineId(editingTimelineId);
+        } else {
+          const newId = `tl-${Date.now()}`;
+          const created = {
+            id: newId,
+            year: yearStr,
+            date: safeDate,
+            title: tlTitleInput.trim(),
+            summary: tlSummaryInput.trim(),
+            detail: tlDetailInput.trim(),
+            color: tlColorInput,
+            attachment: tlAttachmentInput
+          };
+          setTimelineItems((prev) => [...prev, created]);
+          setSelectedTimelineId(newId);
+        }
+        resetTimelineForm();
+        setIsTimelineAddFormOpen(false);
+      };
+
+      const handleStartEditTimelineItem = (item) => {
+        setEditingTimelineId(item.id);
+        setTlDateInput(item.date || todayKey);
+        setTlTitleInput(item.title || '');
+        setTlSummaryInput(item.summary || '');
+        setTlDetailInput(item.detail || '');
+        setTlColorInput(item.color || 'quokka');
+        setTlAttachmentInput(item.attachment || null);
+        setIsTimelineAddFormOpen(true);
+      };
+
+      const handleDeleteTimelineItem = (itemId) => {
+        setTimelineItems((prev) => prev.filter((it) => it.id !== itemId));
+        if (selectedTimelineId === itemId) setSelectedTimelineId(null);
+      };
+
+      const handleDownloadTimelineAttachment = (att) => {
+        if (!att || !att.dataUrl) return;
+        const a = document.createElement('a');
+        a.href = att.dataUrl;
+        a.download = att.name || 'timeline-file';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      };
 
       const handleWorkspacePointerDown = (e) => {
         workspaceDragStartXRef.current = e.clientX;
@@ -1472,20 +1453,20 @@
       };
 
       const handleExportBackup = () => {
-    try {
-      const payload = {
-        version: 3,
-        exportedAt: new Date().toISOString(),
-        folders,
-        quests,
-        dayNotes,
-        dailyDiaries,
-        heroNotes,
-        quokkaQnaList,
-        secretGoals,
-        timelineItems
-      };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        try {
+          const payload = {
+            version: 3,
+            exportedAt: new Date().toISOString(),
+            folders,
+            quests,
+            dayNotes,
+            dailyDiaries,
+            heroNotes,
+            quokkaQnaList,
+            secretGoals,
+            timelineItems
+          };
+          const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
           const url = URL.createObjectURL(blob);
           const a = document.createElement('a');
           a.href = url;
@@ -1512,11 +1493,11 @@
             if (parsed.dayNotes && typeof parsed.dayNotes === 'object') setDayNotes(parsed.dayNotes);
             if (parsed.dailyDiaries && typeof parsed.dailyDiaries === 'object') setDailyDiaries(parsed.dailyDiaries);
             if (Array.isArray(parsed.heroNotes)) setHeroNotes(parsed.heroNotes);
-        if (Array.isArray(parsed.quokkaQnaList)) setQuokkaQnaList(parsed.quokkaQnaList);
-        if (Array.isArray(parsed.secretGoals)) setSecretGoals(parsed.secretGoals);
-        if (Array.isArray(parsed.timelineItems)) setTimelineItems(parsed.timelineItems);
-        setBackupNotice('백업 데이터를 성공적으로 불러왔어요!');
-      } catch (err) {
+            if (Array.isArray(parsed.quokkaQnaList)) setQuokkaQnaList(parsed.quokkaQnaList);
+            if (Array.isArray(parsed.secretGoals)) setSecretGoals(parsed.secretGoals);
+            if (Array.isArray(parsed.timelineItems)) setTimelineItems(parsed.timelineItems);
+            setBackupNotice('백업 데이터를 성공적으로 불러왔어요!');
+          } catch (err) {
             setBackupNotice('올바른 백업 파일(.json)이 아니에요.');
           } finally {
             e.target.value = '';
@@ -1773,6 +1754,7 @@
         setQuests([]);
         setDayNotes({});
         setDailyDiaries({});
+        setTimelineItems([]);
         setIsResetModalOpen(false);
       };
 
@@ -1781,6 +1763,7 @@
         setQuests(DEFAULT_QUESTS);
         setDayNotes({});
         setDailyDiaries({});
+        setTimelineItems(DEFAULT_TIMELINE_ITEMS);
         setIsResetModalOpen(false);
       };
 
@@ -1791,160 +1774,23 @@
       };
 
       const formatShortDate = (dateKey) => {
-    if (!dateKey) return '';
-    const [, m, d] = dateKey.split('-');
-    return `${Number(m)}/${Number(d)}`;
-  };
-
-  // 타임라인 연도·날짜 오름차순 정렬 및 핸들러
-  const sortedTimelineItems = useMemo(() => {
-    return [...timelineItems].sort((a, b) => a.date.localeCompare(b.date));
-  }, [timelineItems]);
-
-  const selectedTimelineItem = useMemo(() => {
-    if (sortedTimelineItems.length === 0) return null;
-    return (
-      sortedTimelineItems.find((item) => item.id === selectedTimelineId) ||
-      sortedTimelineItems[0]
-    );
-  }, [sortedTimelineItems, selectedTimelineId]);
-
-  const resetTimelineForm = () => {
-    setEditingTimelineId(null);
-    setTlDateInput(todayKey);
-    setTlTitleInput('');
-    setTlSummaryInput('');
-    setTlDetailInput('');
-    setTlColorInput('quokka');
-    setTlImageInput(null);
-    setTlAttachmentInput(null);
-  };
-
-  const handleOpenTimelineCreate = () => {
-    resetTimelineForm();
-    setIsTimelineAddFormOpen(true);
-  };
-
-  const handleOpenTimelineEdit = (item) => {
-    setEditingTimelineId(item.id);
-    setTlDateInput(item.date);
-    setTlTitleInput(item.title);
-    setTlSummaryInput(item.summary || '');
-    setTlDetailInput(item.detail || '');
-    setTlColorInput(item.color || 'quokka');
-    setTlImageInput(item.image || null);
-    setTlAttachmentInput(item.attachment || null);
-    setIsTimelineAddFormOpen(true);
-  };
-
-  const handleTimelineImageUpload = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      setTlImageInput(String(ev.target?.result || ''));
-    };
-    reader.readAsDataURL(file);
-    e.target.value = '';
-  };
-
-  const handleTimelineFileUpload = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      setTlAttachmentInput({
-        name: file.name,
-        size: file.size,
-        type: file.type || 'application/octet-stream',
-        dataUrl: String(ev.target?.result || '')
-      });
-    };
-    reader.readAsDataURL(file);
-    e.target.value = '';
-  };
-
-  const handleSaveTimelineItem = (e) => {
-    e.preventDefault();
-    if (!tlDateInput || !tlTitleInput.trim()) return;
-
-    if (editingTimelineId) {
-      setTimelineItems((prev) =>
-        prev.map((item) =>
-          item.id === editingTimelineId
-            ? {
-                ...item,
-                date: tlDateInput,
-                title: tlTitleInput.trim(),
-                summary: tlSummaryInput.trim(),
-                detail: tlDetailInput.trim(),
-                color: tlColorInput,
-                image: tlImageInput,
-                attachment: tlAttachmentInput
-              }
-            : item
-        )
-      );
-      setSelectedTimelineId(editingTimelineId);
-    } else {
-      const created = {
-        id: `tl-${Date.now()}`,
-        date: tlDateInput,
-        title: tlTitleInput.trim(),
-        summary: tlSummaryInput.trim(),
-        detail: tlDetailInput.trim(),
-        color: tlColorInput,
-        image: tlImageInput,
-        attachment: tlAttachmentInput
+        if (!dateKey) return '';
+        const [, m, d] = dateKey.split('-');
+        return `${Number(m)}/${Number(d)}`;
       };
-      setTimelineItems((prev) => [...prev, created]);
-      setSelectedTimelineId(created.id);
-    }
 
-    setIsTimelineAddFormOpen(false);
-    resetTimelineForm();
-  };
+      if (!isUnlocked) {
+        return <QuokkaSecurityGate onUnlock={() => setIsUnlocked(true)} isNightMode={isNightMode} />;
+      }
 
-  const handleDeleteTimelineItem = (itemId) => {
-    setTimelineItems((prev) => prev.filter((item) => item.id !== itemId));
-    if (selectedTimelineId === itemId) {
-      setSelectedTimelineId(null);
-    }
-  };
-
-  const handleDownloadDataUrl = (dataUrl, fileName) => {
-    if (!dataUrl) return;
-    const a = document.createElement('a');
-    a.href = dataUrl;
-    a.download = fileName || 'archive-file';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-  };
-
-  const formatBytes = (bytes) => {
-    if (!bytes || bytes <= 0) return '';
-    if (bytes < 1024) return `${bytes}B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)}KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)}MB`;
-  };
-
-  if (!isUnlocked) {
-    return (
-      <div className={isNightMode ? 'night-theme' : ''}>
-        <QuokkaSecurityGate onUnlock={() => setIsUnlocked(true)} isNightMode={isNightMode} />
-      </div>
-    );
-  }
-
-  return (
-    <div
-      className={`min-h-screen w-full font-sans antialiased flex flex-col transition-colors duration-700 ${
-        isNightMode
-          ? 'night-theme bg-[#0D2852] text-[#F9F3DF] selection:bg-[#F4DA6B] selection:text-[#0D2852]'
-          : 'bg-[#B9D1DF] text-[#111111] selection:bg-[#111111] selection:text-white'
-      }`}
-    >
+      return (
+        <div
+          className={`min-h-screen w-full font-sans antialiased flex flex-col transition-colors duration-700 ${
+            isNightMode
+              ? 'bg-[#0D2852] text-[#F9F3DF] selection:bg-[#F4DA6B] selection:text-[#0D2852]'
+              : 'bg-[#B9D1DF] text-[#111111] selection:bg-[#111111] selection:text-white'
+          }`}
+        >
           {isNightMode && (
             <div className="pointer-events-none fixed inset-0 overflow-hidden z-0">
               <span className="absolute top-12 left-[14%] w-1 h-1 rounded-full bg-white/80" />
@@ -1997,39 +1843,6 @@
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => {
-                      setBackupNotice('');
-                      setSyncCodeDraft(syncRoomCode);
-                      setIsResetModalOpen(true);
-                    }}
-                    title="클라우드 자동 동기화 상태 및 동기화 코드 설정"
-                    className={`px-3 py-1 rounded-full border text-[11px] font-medium transition-all flex items-center gap-1.5 ${
-                      isNightMode
-                        ? 'border-[#F4DA6B]/40 bg-[#153970] text-[#F9F3DF] hover:bg-[#F4DA6B] hover:text-[#0D2852]'
-                        : 'border-[#111111]/20 bg-white/60 hover:bg-[#111111] hover:text-white'
-                    }`}
-                  >
-                    <span
-                      className={`w-2 h-2 rounded-full ${
-                        syncStatus === 'synced'
-                          ? 'bg-emerald-500'
-                          : syncStatus === 'syncing' || syncStatus === 'connecting'
-                          ? 'bg-amber-400 animate-pulse'
-                          : 'bg-rose-400'
-                      }`}
-                    />
-                    <span>
-                      {syncStatus === 'synced'
-                        ? `Auto Sync${lastSyncedTime ? ` · ${lastSyncedTime}` : ''}`
-                        : syncStatus === 'syncing'
-                        ? 'Syncing...'
-                        : syncStatus === 'connecting'
-                        ? 'Connecting...'
-                        : 'Offline'}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
                     onClick={() =>
                       setThemeOverride((prev) =>
                         prev === null
@@ -2041,6 +1854,7 @@
                           : 'night'
                       )
                     }
+                    title="오후 10시~오전 8시 자동 야간모드 (클릭 시 수동 전환)"
                     className={`px-3 py-1 rounded-full border text-[11px] font-medium transition-all ${
                       isNightMode
                         ? 'border-[#F4DA6B]/45 bg-[#153970] text-[#F4DA6B] hover:bg-[#F4DA6B] hover:text-[#0D2852]'
@@ -2062,16 +1876,16 @@
                   <button
                     onClick={() => {
                       setBackupNotice('');
-                      setSyncCodeDraft(syncRoomCode);
                       setIsResetModalOpen(true);
                     }}
-                    className={`px-3.5 py-1 rounded-full border text-[11px] font-medium transition-all ${
+                    className={`px-3.5 py-1 rounded-full border text-[11px] font-medium transition-all flex items-center gap-1.5 ${
                       isNightMode
                         ? 'border-[#F4DA6B]/35 text-[#F9F3DF] hover:bg-[#F4DA6B] hover:text-[#0D2852]'
                         : 'border-[#111111]/25 hover:border-[#111111] hover:bg-[#111111] hover:text-white'
                     }`}
                   >
-                    ↻ Data · Reset
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                    <span>Saved · Data</span>
                   </button>
                 </div>
               </div>
@@ -2099,16 +1913,24 @@
                       { id: 'note', label: 'note' },
                       { id: 'quest', label: 'quest' },
                       { id: 'recommend', label: 'recommend' },
-                      { id: 'flow', label: 'flow' }
+                      { id: 'flow', label: 'flow' },
+                      { id: 'timeline', label: 'timeline' }
                     ].map((chip) => {
-                      const isActive = activeHeroTab === chip.id;
+                      const isActive =
+                        chip.id === 'timeline' ? isTimelineModalOpen : activeHeroTab === chip.id;
                       return (
                         <button
                           key={chip.id}
                           type="button"
-                          onClick={() =>
-                            setActiveHeroTab((prev) => (prev === chip.id ? null : chip.id))
-                          }
+                          onClick={() => {
+                            if (chip.id === 'timeline') {
+                              setIsTimelineModalOpen(true);
+                              setSelectedTimelineId(null);
+                              setIsTimelineAddFormOpen(false);
+                            } else {
+                              setActiveHeroTab((prev) => (prev === chip.id ? null : chip.id));
+                            }
+                          }}
                           className={`px-3.5 py-1 rounded-full text-[11px] font-medium border transition-all duration-300 cursor-pointer ${
                             isNightMode
                               ? isActive
@@ -2123,28 +1945,9 @@
                         </button>
                       );
                     })}
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsTimelineAddFormOpen(false);
-                        setIsTimelineModalOpen(true);
-                      }}
-                      className={`px-3.5 py-1 rounded-full text-[11px] font-medium border transition-all duration-300 cursor-pointer ${
-                        isNightMode
-                          ? isTimelineModalOpen
-                            ? 'bg-[#F4DA6B] text-[#0D2852] border-[#F4DA6B] font-bold shadow-xs'
-                            : 'border-[#F4DA6B]/35 text-[#F9F3DF]/90 hover:bg-[#F4DA6B] hover:text-[#0D2852] hover:border-[#F4DA6B]'
-                          : isTimelineModalOpen
-                          ? 'bg-[#111111] text-white border-[#111111] shadow-xs'
-                          : 'border-[#111111]/25 text-[#111111]/85 hover:bg-[#111111] hover:text-white hover:border-[#111111]'
-                      }`}
-                    >
-                      timeline
-                    </button>
                   </div>
 
-                  {/* 히어로 칩 선택 시 열리는 인라인 미니 패널 */}
+                  {/* 히어로 칩 선택 시 부드럽게 열리는 아담한 인라인 미니 패널 */}
                   <div
                     className={`grid transition-[grid-template-rows,opacity,margin] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                       activeHeroTab
@@ -2153,7 +1956,8 @@
                     }`}
                   >
                     <div className="overflow-hidden">
-                      <div className="bg-white/90 rounded-[24px] p-4 shadow-[0_8px_24px_rgba(25,45,60,0.07)] border border-white/80 max-w-lg text-[#111111]">
+                      <div className="bg-white/90 backdrop-blur-xs rounded-[24px] p-4 shadow-[0_8px_24px_rgba(25,45,60,0.07)] border border-white/80 max-w-lg text-[#111111]">
+                        {/* 1) NOTE 패널 */}
                         {activeHeroTab === 'note' && (
                           <div className="space-y-3">
                             <div className="flex items-center justify-between">
@@ -2194,7 +1998,7 @@
                                   <button
                                     type="button"
                                     onClick={() => setNotePhotoInput('')}
-                                    className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-[#111111] text-white text-[10px] flex items-center justify-center"
+                                    className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-[#111111] text-white flex items-center justify-center text-[10px]"
                                   >
                                     ✕
                                   </button>
@@ -2266,9 +2070,9 @@
                                                   e.stopPropagation();
                                                   handleDeleteHeroNote(item.id);
                                                 }}
-                                                className="text-[#AAAAAA] hover:text-[#D9383A] px-1 text-xs"
+                                                className="text-[#AAAAAA] hover:text-[#D9383A] px-1 text-[10px]"
                                               >
-                                                🗑
+                                                ✕
                                               </button>
                                             </div>
                                           </div>
@@ -2326,6 +2130,7 @@
                           </div>
                         )}
 
+                        {/* 2) QUEST 패널 */}
                         {activeHeroTab === 'quest' && (
                           <div className="space-y-3">
                             <div className="flex items-center justify-between">
@@ -2405,9 +2210,9 @@
                                               e.stopPropagation();
                                               handleDeleteQuokkaQna(item.id);
                                             }}
-                                            className="text-[#AAAAAA] hover:text-[#D9383A] px-1 text-xs"
+                                            className="text-[#AAAAAA] hover:text-[#D9383A] px-1 text-[10px]"
                                           >
-                                            🗑
+                                            ✕
                                           </button>
                                         </div>
                                       </div>
@@ -2452,6 +2257,7 @@
                           </div>
                         )}
 
+                        {/* 3) RECOMMEND 패널 */}
                         {activeHeroTab === 'recommend' && (
                           <div className="space-y-2.5">
                             <div className="flex items-center justify-between">
@@ -2501,6 +2307,7 @@
                           </div>
                         )}
 
+                        {/* 4) FLOW 패널 */}
                         {activeHeroTab === 'flow' && (
                           <div className="space-y-3">
                             <div className="flex items-center justify-between">
@@ -2745,12 +2552,12 @@
                         >
                           <div className="flex items-start gap-2.5">
                             <div className="flex items-center gap-1.5 pt-0.5 shrink-0">
-                              <span className="text-[#9AA8B5] text-xs select-none">⋮⋮</span>
+                              <span className="text-[11px] text-[#9AA8B5] group-hover:text-[#111111]">⋮⋮</span>
                               <button
                                 onClick={() => handleToggleQuestComplete(quest.id)}
-                                className="text-[#111111] text-sm font-bold"
+                                className="text-sm text-[#7A8894] hover:text-[#111111] transition-colors"
                               >
-                                {quest.completed ? '☑' : '☐'}
+                                {quest.completed ? '●' : '○'}
                               </button>
                             </div>
 
@@ -2787,7 +2594,7 @@
                                       type="submit"
                                       className="px-3 py-1 rounded-full bg-[#111111] text-white text-[11px] font-medium"
                                     >
-                                      저장
+                                      ✓ 저장
                                     </button>
                                     <button
                                       type="button"
@@ -2802,9 +2609,7 @@
                                 <>
                                   <div className="flex flex-wrap items-center gap-1.5">
                                     {folder && (
-                                      <span
-                                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-medium border ${folderColor.badge}`}
-                                      >
+                                      <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-medium border ${folderColor.badge}`}>
                                         {folder.name}
                                       </span>
                                     )}
@@ -2816,9 +2621,7 @@
                                     {quest.assignedDate && (
                                       <span
                                         className={`px-2.5 py-0.5 rounded-full text-[10px] font-medium ${
-                                          isDueToday
-                                            ? 'bg-[#C85334] text-white'
-                                            : 'bg-[#111111] text-white'
+                                          isDueToday ? 'bg-[#C85334] text-white' : 'bg-[#111111] text-white'
                                         }`}
                                       >
                                         📅 {isDueToday ? `오늘 · ${formatShortDate(quest.assignedDate)}` : formatShortDate(quest.assignedDate)}
@@ -2844,15 +2647,15 @@
                                     </button>
                                     <button
                                       onClick={() => handleStartEditQuest(quest)}
-                                      className="p-1 rounded-full text-[#9AA8B5] hover:text-[#111111] text-xs"
+                                      className="px-2 py-1 rounded-full text-[#9AA8B5] hover:text-[#111111] hover:bg-black/5 text-xs transition-colors"
                                     >
                                       ✎
                                     </button>
                                     <button
                                       onClick={() => handleDeleteQuest(quest.id)}
-                                      className="p-1 rounded-full text-[#9AA8B5] hover:text-[#D9383A] text-xs"
+                                      className="px-2 py-1 rounded-full text-[#9AA8B5] hover:text-[#D9383A] hover:bg-black/5 text-xs transition-colors"
                                     >
-                                      🗑
+                                      ✕
                                     </button>
                                   </div>
                                 </>
@@ -2991,8 +2794,12 @@
                       isNightMode ? 'text-[#DCE7F7]/85' : 'text-[#111111]/80'
                     }`}
                   >
-                    <span className={`px-3 py-1 rounded-full ${isNightMode ? 'bg-[#16396E]' : 'bg-white/65'}`}>1클릭: 위치 보기</span>
-                    <span className={`px-3 py-1 rounded-full ${isNightMode ? 'bg-[#16396E]' : 'bg-white/65'}`}>2클릭: 완료 체크</span>
+                    <span className={`px-3 py-1 rounded-full ${isNightMode ? 'bg-[#16396E]' : 'bg-white/65'}`}>
+                      1클릭: 위치 보기
+                    </span>
+                    <span className={`px-3 py-1 rounded-full ${isNightMode ? 'bg-[#16396E]' : 'bg-white/65'}`}>
+                      2클릭: 완료 체크
+                    </span>
                   </div>
                 </div>
 
@@ -3078,61 +2885,61 @@
                           isDragTarget
                             ? 'bg-[#FFF5D6] ring-2 ring-[#F4DA6B]'
                             : isHoveredCell
-                        ? isNightMode
-                          ? 'bg-[#1B4684] ring-2 ring-[#F4DA6B] shadow-[0_10px_24px_rgba(4,12,28,0.45)] opacity-100'
-                          : 'bg-white ring-1.5 ring-[#111111]/40 shadow-[0_10px_24px_rgba(25,45,60,0.1)] opacity-100'
-                        : isDimmedCell
-                        ? isNightMode
-                          ? 'bg-[#123261]/70 opacity-60'
-                          : 'bg-white/60 opacity-50'
-                        : isToday
-                        ? isNightMode
-                          ? 'bg-[#1A427D] ring-2 ring-[#F4DA6B]'
-                          : 'bg-white ring-2 ring-[#111111]'
-                        : isNightMode
-                        ? 'bg-[#143566]/90 hover:bg-[#19407A] shadow-[0_4px_14px_rgba(4,12,28,0.22)]'
-                        : 'bg-white/85 hover:bg-white shadow-[0_2px_8px_rgba(25,45,60,0.03)]'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between mb-1 shrink-0">
-                      <div className="flex items-center gap-1">
-                        <span
-                          className={`text-[11px] font-semibold w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${
-                            isNightMode
-                              ? isToday
-                                ? 'bg-[#F4DA6B] text-[#0D2852] font-bold'
-                                : dayOfWeek === 0
-                                ? 'text-[#F68E7F]'
-                                : dayOfWeek === 6
-                                ? 'text-[#93C5FD]'
-                                : 'text-[#F4DA6B]'
-                              : isToday
-                              ? 'bg-[#111111] text-white'
-                              : dayOfWeek === 0
-                              ? 'text-[#B84A39]'
-                              : dayOfWeek === 6
-                              ? 'text-[#28507A]'
-                              : 'text-[#111111]'
-                          }`}
-                        >
-                          {day}
-                        </span>
-                        {hasDiary && (
-                          <span className="w-4 h-4 rounded-full bg-[#EFECE6] text-[#5E2C1A] text-[9px] flex items-center justify-center shrink-0">
-                            ✒
-                          </span>
-                        )}
-                      </div>
-                      <span
-                        className={`opacity-0 group-hover:opacity-100 transition-opacity w-5 h-5 rounded-full text-xs flex items-center justify-center shrink-0 ${
-                          isNightMode
-                            ? 'bg-[#F4DA6B]/25 text-[#F4DA6B]'
-                            : 'bg-[#B9D1DF]/45 text-[#111111]'
+                            ? isNightMode
+                              ? 'bg-[#1B4684] ring-2 ring-[#F4DA6B] shadow-[0_10px_24px_rgba(4,12,28,0.45)] opacity-100'
+                              : 'bg-white ring-1.5 ring-[#111111]/40 shadow-[0_10px_24px_rgba(25,45,60,0.1)] opacity-100'
+                            : isDimmedCell
+                            ? isNightMode
+                              ? 'bg-[#123261]/70 opacity-60'
+                              : 'bg-white/60 opacity-50'
+                            : isToday
+                            ? isNightMode
+                              ? 'bg-[#1A427D] ring-2 ring-[#F4DA6B]'
+                              : 'bg-white ring-2 ring-[#111111]'
+                            : isNightMode
+                            ? 'bg-[#143566]/90 hover:bg-[#19407A] shadow-[0_4px_14px_rgba(4,12,28,0.22)]'
+                            : 'bg-white/85 hover:bg-white shadow-[0_2px_8px_rgba(25,45,60,0.03)]'
                         }`}
                       >
-                        +
-                      </span>
-                    </div>
+                        <div className="flex items-center justify-between mb-1 shrink-0">
+                          <div className="flex items-center gap-1">
+                            <span
+                              className={`text-[11px] font-semibold w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${
+                                isNightMode
+                                  ? isToday
+                                    ? 'bg-[#F4DA6B] text-[#0D2852] font-bold'
+                                    : dayOfWeek === 0
+                                    ? 'text-[#F68E7F]'
+                                    : dayOfWeek === 6
+                                    ? 'text-[#93C5FD]'
+                                    : 'text-[#F4DA6B]'
+                                  : isToday
+                                  ? 'bg-[#111111] text-white'
+                                  : dayOfWeek === 0
+                                  ? 'text-[#B84A39]'
+                                  : dayOfWeek === 6
+                                  ? 'text-[#28507A]'
+                                  : 'text-[#111111]'
+                              }`}
+                            >
+                              {day}
+                            </span>
+                            {hasDiary && (
+                              <span className="w-4 h-4 rounded-full bg-[#EFECE6] text-[#5E2C1A] flex items-center justify-center text-[9px] shrink-0">
+                                ✒
+                              </span>
+                            )}
+                          </div>
+                          <span
+                            className={`opacity-0 group-hover:opacity-100 transition-opacity w-5 h-5 rounded-full flex items-center justify-center text-[11px] shrink-0 ${
+                              isNightMode
+                                ? 'bg-[#F4DA6B]/25 text-[#F4DA6B]'
+                                : 'bg-[#B9D1DF]/45 text-[#111111]'
+                            }`}
+                          >
+                            +
+                          </span>
+                        </div>
 
                         <FadingCalendarScrollList>
                           {cellNotes.map((note) => {
@@ -3206,7 +3013,7 @@
                                         e.stopPropagation();
                                         handleAssignQuestDate(q.id, null);
                                       }}
-                                      className="opacity-60 hover:opacity-100 shrink-0 text-[9px]"
+                                      className="opacity-60 hover:opacity-100 text-[9px] shrink-0"
                                     >
                                       ✕
                                     </button>
@@ -3237,22 +3044,11 @@
 
           {/* MODAL 1: 폴더 관리 */}
           {isFolderModalOpen && (
-            <div
-              className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
-              onClick={() => setIsFolderModalOpen(false)}
-            >
-              <div
-                className="bg-[#FAFAFA] border border-black/10 rounded-[28px] max-w-md w-full p-6 shadow-2xl space-y-5 text-[#111111]"
-                onClick={(e) => e.stopPropagation()}
-              >
+            <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4" onClick={() => setIsFolderModalOpen(false)}>
+              <div className="bg-[#FAFAFA] border border-black/10 rounded-[28px] max-w-md w-full p-6 shadow-2xl space-y-5 text-[#111111]" onClick={(e) => e.stopPropagation()}>
                 <div className="flex items-center justify-between border-b border-black/8 pb-3">
                   <h3 className="text-base font-bold text-[#111111]">폴더 관리</h3>
-                  <button
-                    onClick={() => setIsFolderModalOpen(false)}
-                    className="w-8 h-8 rounded-full bg-[#EFECE6] flex items-center justify-center text-[#111111] text-xs"
-                  >
-                    ✕
-                  </button>
+                  <button onClick={() => setIsFolderModalOpen(false)} className="w-8 h-8 rounded-full bg-[#EFECE6] flex items-center justify-center text-[#111111]">✕</button>
                 </div>
 
                 <form onSubmit={handleCreateFolder} className="space-y-3">
@@ -3270,20 +3066,13 @@
                           type="button"
                           key={c.id}
                           onClick={() => setNewFolderColor(c.id)}
-                          className={`px-2.5 py-1 rounded-full text-[10px] font-medium border transition-all ${c.badge} ${
-                            newFolderColor === c.id ? 'ring-2 ring-[#111111]' : 'opacity-65'
-                          }`}
+                          className={`px-2.5 py-1 rounded-full text-[10px] font-medium border transition-all ${c.badge} ${newFolderColor === c.id ? 'ring-2 ring-[#111111]' : 'opacity-65'}`}
                         >
                           {c.label}
                         </button>
                       ))}
                     </div>
-                    <button
-                      type="submit"
-                      className="px-4 py-1.5 rounded-full bg-[#111111] text-white text-xs font-medium"
-                    >
-                      추가
-                    </button>
+                    <button type="submit" className="px-4 py-1.5 rounded-full bg-[#111111] text-white text-xs font-medium">추가</button>
                   </div>
                 </form>
 
@@ -3292,23 +3081,13 @@
                     const cfg = getFolderColorConfig(f.color);
                     const qCount = quests.filter((q) => q.folderId === f.id).length;
                     return (
-                      <div
-                        key={f.id}
-                        className="flex items-center justify-between bg-white border border-black/8 rounded-2xl px-3.5 py-2.5"
-                      >
+                      <div key={f.id} className="flex items-center justify-between bg-white border border-black/8 rounded-2xl px-3.5 py-2.5">
                         <div className="flex items-center gap-2">
-                          <span className={`px-2.5 py-0.5 rounded-full text-xs font-medium border ${cfg.badge}`}>
-                            {f.name}
-                          </span>
+                          <span className={`px-2.5 py-0.5 rounded-full text-xs font-medium border ${cfg.badge}`}>{f.name}</span>
                           <span className="text-[11px] text-[#888888]">{qCount}개 항목</span>
                         </div>
                         {folders.length > 1 && (
-                          <button
-                            onClick={() => handleDeleteFolder(f.id)}
-                            className="text-[#AAAAAA] hover:text-[#D9383A] px-1 text-xs"
-                          >
-                            🗑
-                          </button>
+                          <button onClick={() => handleDeleteFolder(f.id)} className="text-[#AAAAAA] hover:text-[#D9383A] px-1 text-xs">✕</button>
                         )}
                       </div>
                     );
@@ -3320,27 +3099,14 @@
 
           {/* MODAL 2: 날짜 상세 모달 */}
           {activeDateModalKey && (
-            <div
-              className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
-              onClick={() => setActiveDateModalKey(null)}
-            >
-              <div
-                className="bg-[#FAFAFA] border border-black/10 rounded-[28px] max-w-md w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto text-[#111111]"
-                onClick={(e) => e.stopPropagation()}
-              >
+            <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4" onClick={() => setActiveDateModalKey(null)}>
+              <div className="bg-[#FAFAFA] border border-black/10 rounded-[28px] max-w-md w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto text-[#111111]" onClick={(e) => e.stopPropagation()}>
                 <div className="flex items-center justify-between border-b border-black/8 pb-3">
                   <div>
                     <span className="text-[10px] font-mono text-[#888888]">DATE DETAIL</span>
-                    <h3 className="text-base font-bold text-[#111111]">
-                      {formatReadableDate(activeDateModalKey)}
-                    </h3>
+                    <h3 className="text-base font-bold text-[#111111]">{formatReadableDate(activeDateModalKey)}</h3>
                   </div>
-                  <button
-                    onClick={() => setActiveDateModalKey(null)}
-                    className="w-8 h-8 rounded-full bg-[#EFECE6] flex items-center justify-center text-[#111111] text-xs"
-                  >
-                    ✕
-                  </button>
+                  <button onClick={() => setActiveDateModalKey(null)} className="w-8 h-8 rounded-full bg-[#EFECE6] flex items-center justify-center text-[#111111]">✕</button>
                 </div>
 
                 <div className="space-y-2">
@@ -3348,30 +3114,15 @@
                   {quests.filter((q) => q.assignedDate === activeDateModalKey).length === 0 ? (
                     <p className="text-xs text-[#999999]">배정된 퀘스트가 없습니다.</p>
                   ) : (
-                    quests
-                      .filter((q) => q.assignedDate === activeDateModalKey)
-                      .map((q) => (
-                        <div
-                          key={q.id}
-                          className="flex items-center justify-between bg-white border border-black/8 rounded-2xl px-3.5 py-2 text-xs"
-                        >
-                          <button
-                            onClick={() => handleToggleQuestComplete(q.id)}
-                            className="flex items-center gap-2 text-left flex-1 min-w-0"
-                          >
-                            <span>{q.completed ? '☑' : '☐'}</span>
-                            <span className={`truncate ${q.completed ? 'line-through text-[#999999]' : 'text-[#111111] font-medium'}`}>
-                              {q.title}
-                            </span>
-                          </button>
-                          <button
-                            onClick={() => handleAssignQuestDate(q.id, null)}
-                            className="text-[11px] text-[#888888] hover:text-[#D9383A] ml-2 shrink-0"
-                          >
-                            해제
-                          </button>
-                        </div>
-                      ))
+                    quests.filter((q) => q.assignedDate === activeDateModalKey).map((q) => (
+                      <div key={q.id} className="flex items-center justify-between bg-white border border-black/8 rounded-2xl px-3.5 py-2 text-xs">
+                        <button onClick={() => handleToggleQuestComplete(q.id)} className="flex items-center gap-2 text-left flex-1 min-w-0">
+                          <span>{q.completed ? '●' : '○'}</span>
+                          <span className={`truncate ${q.completed ? 'line-through text-[#999999]' : 'text-[#111111] font-medium'}`}>{q.title}</span>
+                        </button>
+                        <button onClick={() => handleAssignQuestDate(q.id, null)} className="text-[11px] text-[#888888] hover:text-[#D9383A] ml-2 shrink-0">해제</button>
+                      </div>
+                    ))
                   )}
                 </div>
 
@@ -3379,67 +3130,23 @@
                   <div className="text-[11px] font-semibold text-[#555555]">개인 일정 · 메모 추가</div>
                   <form onSubmit={handleAddDayNote} className="space-y-2">
                     <div className="flex gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setNewNoteType('note')}
-                        className={`flex-1 py-1.5 rounded-full text-xs font-medium border ${
-                          newNoteType === 'note'
-                            ? 'bg-[#111111] text-white border-[#111111]'
-                            : 'bg-white border-black/15 text-[#555555]'
-                        }`}
-                      >
-                        📌 일반 일정
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setNewNoteType('deadline')}
-                        className={`flex-1 py-1.5 rounded-full text-xs font-medium border ${
-                          newNoteType === 'deadline'
-                            ? 'bg-[#111111] text-white border-[#111111]'
-                            : 'bg-white border-black/15 text-[#555555]'
-                        }`}
-                      >
-                        🚩 중요 마감
-                      </button>
+                      <button type="button" onClick={() => setNewNoteType('note')} className={`flex-1 py-1.5 rounded-full text-xs font-medium border ${newNoteType('note') ? 'bg-[#111111] text-white border-[#111111]' : 'bg-white border-black/15 text-[#555555]'}`}>📌 일반 일정</button>
+                      <button type="button" onClick={() => setNewNoteType('deadline')} className={`flex-1 py-1.5 rounded-full text-xs font-medium border ${newNoteType === 'deadline' ? 'bg-[#111111] text-white border-[#111111]' : 'bg-white border-black/15 text-[#555555]'}`}>🚩 중요 마감</button>
                     </div>
                     <div className="flex gap-2">
-                      <input
-                        type="text"
-                        value={newNoteText}
-                        onChange={(e) => setNewNoteText(e.target.value)}
-                        placeholder="일정이나 메모 입력..."
-                        className="flex-1 bg-white border border-black/15 rounded-full px-3.5 py-2 text-xs text-[#111111] focus:outline-none focus:border-black"
-                      />
-                      <button
-                        type="submit"
-                        className="px-4 py-2 rounded-full bg-[#111111] text-white text-xs font-medium"
-                      >
-                        추가
-                      </button>
+                      <input type="text" value={newNoteText} onChange={(e) => setNewNoteText(e.target.value)} placeholder="일정이나 메모 입력..." className="flex-1 bg-white border border-black/15 rounded-full px-3.5 py-2 text-xs text-[#111111] focus:outline-none focus:border-black" />
+                      <button type="submit" className="px-4 py-2 rounded-full bg-[#111111] text-white text-xs font-medium">추가</button>
                     </div>
                   </form>
 
                   <div className="space-y-1.5 pt-1">
                     {(dayNotes[activeDateModalKey] || []).map((n) => (
-                      <div
-                        key={n.id}
-                        className="flex items-center justify-between bg-white border border-black/8 rounded-2xl px-3.5 py-2 text-xs"
-                      >
-                        <button
-                          onClick={() => handleToggleDayNote(activeDateModalKey, n.id)}
-                          className="flex items-center gap-2 text-left flex-1 min-w-0"
-                        >
+                      <div key={n.id} className="flex items-center justify-between bg-white border border-black/8 rounded-2xl px-3.5 py-2 text-xs">
+                        <button onClick={() => handleToggleDayNote(activeDateModalKey, n.id)} className="flex items-center gap-2 text-left flex-1 min-w-0">
                           <span>{n.type === 'deadline' ? '🚩' : '📌'}</span>
-                          <span className={`truncate ${n.done ? 'line-through text-[#999999]' : 'text-[#111111]'}`}>
-                            {n.text}
-                          </span>
+                          <span className={`truncate ${n.done ? 'line-through text-[#999999]' : 'text-[#111111]'}`}>{n.text}</span>
                         </button>
-                        <button
-                          onClick={() => handleDeleteDayNote(activeDateModalKey, n.id)}
-                          className="text-[#AAAAAA] hover:text-[#D9383A] ml-2 text-xs"
-                        >
-                          🗑
-                        </button>
+                        <button onClick={() => handleDeleteDayNote(activeDateModalKey, n.id)} className="text-[#AAAAAA] hover:text-[#D9383A] ml-2 text-xs">✕</button>
                       </div>
                     ))}
                   </div>
@@ -3476,8 +3183,8 @@
               <div
                 className={`fixed inset-0 z-50 flex items-center justify-center p-4 transition-all duration-300 ease-out ${
                   isAssignPickerVisible
-                    ? 'bg-black/40 opacity-100'
-                    : 'bg-black/0 opacity-0 pointer-events-none'
+                    ? 'bg-black/40 backdrop-blur-xs opacity-100'
+                    : 'bg-black/0 backdrop-blur-none opacity-0 pointer-events-none'
                 }`}
                 onClick={closeAssignPicker}
               >
@@ -3492,55 +3199,20 @@
                   <div className="flex items-start justify-between gap-2 border-b border-black/8 pb-3">
                     <div className="min-w-0">
                       <span className="text-[10px] font-mono text-[#888888]">ASSIGN TO DATE</span>
-                      <h3 className="text-sm font-bold text-[#111111] truncate mt-0.5">
-                        {targetQuest.title}
-                      </h3>
+                      <h3 className="text-sm font-bold text-[#111111] truncate mt-0.5">{targetQuest.title}</h3>
                     </div>
-                    <button
-                      onClick={closeAssignPicker}
-                      className="w-8 h-8 rounded-full bg-[#EFECE6] flex items-center justify-center text-[#111111] text-xs shrink-0"
-                    >
-                      ✕
-                    </button>
+                    <button onClick={closeAssignPicker} className="w-8 h-8 rounded-full bg-[#EFECE6] flex items-center justify-center text-[#111111] shrink-0">✕</button>
                   </div>
 
                   <div className="flex items-center justify-between">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setPickerYearMonth((prev) =>
-                          prev.month === 0
-                            ? { year: prev.year - 1, month: 11 }
-                            : { year: prev.year, month: prev.month - 1 }
-                        )
-                      }
-                      className="w-7 h-7 rounded-full bg-[#EFECE6] hover:bg-[#111111] hover:text-white flex items-center justify-center text-xs transition-colors"
-                    >
-                      ◀
-                    </button>
-                    <span className="text-xs font-bold text-[#111111]">
-                      {pickerYearMonth.year}년 {pickerYearMonth.month + 1}월
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setPickerYearMonth((prev) =>
-                          prev.month === 11
-                            ? { year: prev.year + 1, month: 0 }
-                            : { year: prev.year, month: prev.month + 1 }
-                        )
-                      }
-                      className="w-7 h-7 rounded-full bg-[#EFECE6] hover:bg-[#111111] hover:text-white flex items-center justify-center text-xs transition-colors"
-                    >
-                      ▶
-                    </button>
+                    <button type="button" onClick={() => setPickerYearMonth((prev) => prev.month === 0 ? { year: prev.year - 1, month: 11 } : { year: prev.year, month: prev.month - 1 })} className="w-7 h-7 rounded-full bg-[#EFECE6] hover:bg-[#111111] hover:text-white flex items-center justify-center text-xs transition-colors">◀</button>
+                    <span className="text-xs font-bold text-[#111111]">{pickerYearMonth.year}년 {pickerYearMonth.month + 1}월</span>
+                    <button type="button" onClick={() => setPickerYearMonth((prev) => prev.month === 11 ? { year: prev.year + 1, month: 0 } : { year: prev.year, month: prev.month + 1 })} className="w-7 h-7 rounded-full bg-[#EFECE6] hover:bg-[#111111] hover:text-white flex items-center justify-center text-xs transition-colors">▶</button>
                   </div>
 
                   <div className="grid grid-cols-7 gap-1 text-center">
                     {['일', '월', '화', '수', '목', '금', '토'].map((w) => (
-                      <div key={w} className="text-[10px] font-semibold text-[#888888] py-1">
-                        {w}
-                      </div>
+                      <div key={w} className="text-[10px] font-semibold text-[#888888] py-1">{w}</div>
                     ))}
                     {pickerCells.map((d, i) => {
                       if (d === null) return <div key={`pb-${i}`} />;
@@ -3553,18 +3225,11 @@
                           type="button"
                           onClick={() => {
                             handleAssignQuestDate(targetQuest.id, dKey);
-                            setViewDate({
-                              year: pickerYearMonth.year,
-                              month: pickerYearMonth.month
-                            });
+                            setViewDate({ year: pickerYearMonth.year, month: pickerYearMonth.month });
                             closeAssignPicker();
                           }}
                           className={`h-8 rounded-full text-xs font-medium transition-all ${
-                            isAssignedHere
-                              ? 'bg-[#111111] text-white font-bold'
-                              : isTodayCell
-                              ? 'bg-[#EFECE6] text-[#111111] ring-1 ring-[#111111]'
-                              : 'hover:bg-[#EFECE6] text-[#111111]'
+                            isAssignedHere ? 'bg-[#111111] text-white font-bold' : isTodayCell ? 'bg-[#EFECE6] text-[#111111] ring-1 ring-[#111111]' : 'hover:bg-[#EFECE6] text-[#111111]'
                           }`}
                         >
                           {d}
@@ -3592,108 +3257,38 @@
 
           {/* MODAL 4: 백업 / 복원 & 초기화 */}
           {isResetModalOpen && (
-            <div
-              className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
-              onClick={() => setIsResetModalOpen(false)}
-            >
-              <div
-                className="bg-[#FAFAFA] border border-black/10 rounded-[28px] max-w-sm w-full p-6 shadow-2xl space-y-4 text-[#111111]"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <h3 className="text-base font-bold text-[#111111]">자동 동기화 · 백업 및 초기화</h3>
+            <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4" onClick={() => setIsResetModalOpen(false)}>
+              <div className="bg-[#FAFAFA] border border-black/10 rounded-[28px] max-w-sm w-full p-6 shadow-2xl space-y-4 text-[#111111]" onClick={(e) => e.stopPropagation()}>
+                <h3 className="text-base font-bold text-[#111111]">데이터 백업 및 초기화</h3>
                 <p className="text-xs text-[#666666] leading-relaxed">
-                  같은 동기화 코드를 입력하면 휴대폰과 PC에서도 모든 퀘스트, 일기, 타임라인이 실시간으로 자동 동기화됩니다.
+                  모든 기록은 현재 브라우저에 자동 저장됩니다. 다른 기기로 옮기거나 보관하려면 파일로 백업하세요.
                 </p>
 
-                {/* 클라우드 자동 동기화 코드 설정 */}
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    const cleaned = syncCodeDraft.trim();
-                    if (!cleaned) return;
-                    setSyncRoomCode(cleaned);
-                    setBackupNotice(`동기화 채널이 '${cleaned}'(으)로 연결되었어요!`);
-                  }}
-                  className="bg-[#F2EFEA] rounded-2xl p-3.5 space-y-2"
-                >
-                  <div className="flex items-center justify-between text-[11px] font-semibold text-[#111111]">
-                    <span>☁️ 기기 간 자동 동기화 코드</span>
-                    <span className="text-[10px] text-emerald-700 font-bold">
-                      {syncStatus === 'synced' ? '● 실시간 연결됨' : '● 연결 중'}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <input
-                      type="text"
-                      value={syncCodeDraft}
-                      onChange={(e) => setSyncCodeDraft(e.target.value)}
-                      placeholder="나만의 동기화 코드 (영문/숫자)"
-                      className="flex-1 bg-white border border-black/15 rounded-full px-3.5 py-1.5 text-xs font-medium text-[#111111] focus:outline-none focus:border-black"
-                    />
-                    <button
-                      type="submit"
-                      className="px-3.5 py-1.5 rounded-full bg-[#111111] text-white text-xs font-medium shrink-0"
-                    >
-                      연결
-                    </button>
-                  </div>
-                </form>
-
                 <div className="space-y-2 pb-3 border-b border-black/8">
-                  <button
-                    type="button"
-                    onClick={handleExportBackup}
-                    className="w-full py-2.5 px-4 rounded-full bg-[#EFECE6] hover:bg-[#E2DDD4] text-[#111111] text-xs font-medium transition-colors flex items-center justify-between"
-                  >
-                    <span>⬇ 기록 백업 파일 저장 (.json)</span>
+                  <button type="button" onClick={handleExportBackup} className="w-full py-2.5 px-4 rounded-full bg-[#EFECE6] hover:bg-[#E2DDD4] text-[#111111] text-xs font-medium transition-colors flex items-center justify-between">
+                    <span>↓ 기록 백업 파일 저장 (.json)</span>
                     <span className="text-[10px] opacity-65">내보내기</span>
                   </button>
-
-                  <button
-                    type="button"
-                    onClick={() => backupFileInputRef.current?.click()}
-                    className="w-full py-2.5 px-4 rounded-full bg-white border border-black/15 hover:border-black text-[#111111] text-xs font-medium transition-colors flex items-center justify-between"
-                  >
-                    <span>⬆ 백업 파일 불러오기</span>
+                  <button type="button" onClick={() => backupFileInputRef.current?.click()} className="w-full py-2.5 px-4 rounded-full bg-white border border-black/15 hover:border-black text-[#111111] text-xs font-medium transition-colors flex items-center justify-between">
+                    <span>↑ 백업 파일 불러오기</span>
                     <span className="text-[10px] opacity-65">가져오기</span>
                   </button>
-                  <input
-                    ref={backupFileInputRef}
-                    type="file"
-                    accept=".json,application/json"
-                    onChange={handleImportBackup}
-                    className="hidden"
-                  />
-                  {backupNotice && (
-                    <p className="text-[11px] font-medium text-[#28507A] px-2 pt-0.5">
-                      {backupNotice}
-                    </p>
-                  )}
+                  <input ref={backupFileInputRef} type="file" accept=".json,application/json" onChange={handleImportBackup} className="hidden" />
+                  {backupNotice && <p className="text-[11px] font-medium text-[#28507A] px-2 pt-0.5">{backupNotice}</p>}
                 </div>
 
                 <div className="space-y-2">
-                  <button
-                    onClick={handleClearAllToBlank}
-                    className="w-full py-2.5 px-4 rounded-full bg-[#111111] hover:bg-[#333333] text-white text-xs font-medium transition-colors flex items-center justify-between"
-                  >
+                  <button onClick={handleClearAllToBlank} className="w-full py-2.5 px-4 rounded-full bg-[#111111] hover:bg-[#333333] text-white text-xs font-medium transition-colors flex items-center justify-between">
                     <span>빈 보드로 새로 시작하기</span>
                     <span className="text-[10px] opacity-70">전체 비우기</span>
                   </button>
-                  <button
-                    onClick={handleResetToSample}
-                    className="w-full py-2.5 px-4 rounded-full bg-white border border-black/15 hover:border-black text-[#111111] text-xs font-medium transition-colors flex items-center justify-between"
-                  >
+                  <button onClick={handleResetToSample} className="w-full py-2.5 px-4 rounded-full bg-white border border-black/15 hover:border-black text-[#111111] text-xs font-medium transition-colors flex items-center justify-between">
                     <span>기본 예시로 되돌리기</span>
                     <span className="text-[10px] opacity-60">예시 복원</span>
                   </button>
                 </div>
                 <div className="flex justify-end pt-1">
-                  <button
-                    onClick={() => setIsResetModalOpen(false)}
-                    className="px-4 py-1.5 rounded-full text-xs font-medium text-[#666666]"
-                  >
-                    닫기
-                  </button>
+                  <button onClick={() => setIsResetModalOpen(false)} className="px-4 py-1.5 rounded-full text-xs font-medium text-[#666666]">닫기</button>
                 </div>
               </div>
             </div>
@@ -3701,39 +3296,22 @@
 
           {/* MODAL 5: 지난 일기 모아보기 */}
           {isDiaryArchiveOpen && (
-            <div
-              className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
-              onClick={() => setIsDiaryArchiveOpen(false)}
-            >
-              <div
-                className="bg-[#FAFAFA] border border-black/10 rounded-[28px] max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[85vh] flex flex-col text-[#111111]"
-                onClick={(e) => e.stopPropagation()}
-              >
+            <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4" onClick={() => setIsDiaryArchiveOpen(false)}>
+              <div className="bg-[#FAFAFA] border border-black/10 rounded-[28px] max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[85vh] flex flex-col text-[#111111]" onClick={(e) => e.stopPropagation()}>
                 <div className="flex items-center justify-between border-b border-black/8 pb-3 shrink-0">
                   <div>
                     <span className="text-[10px] font-mono text-[#888888]">DAILY NOTE ARCHIVE</span>
-                    <h3 className="text-base font-bold text-[#111111]">
-                      저장된 일기 모아보기 ({savedDiaryEntries.length})
-                    </h3>
+                    <h3 className="text-base font-bold text-[#111111]">저장된 일기 모아보기 ({savedDiaryEntries.length})</h3>
                   </div>
-                  <button
-                    onClick={() => setIsDiaryArchiveOpen(false)}
-                    className="w-8 h-8 rounded-full bg-[#EFECE6] flex items-center justify-center text-[#111111] text-xs"
-                  >
-                    ✕
-                  </button>
+                  <button onClick={() => setIsDiaryArchiveOpen(false)} className="w-8 h-8 rounded-full bg-[#EFECE6] flex items-center justify-center text-[#111111]">✕</button>
                 </div>
 
                 <div className="flex-1 overflow-y-auto space-y-2.5 pr-1">
                   {savedDiaryEntries.length === 0 ? (
                     <div className="bg-[#F2EFEA] rounded-2xl p-8 text-center space-y-2">
                       <CupQuokkaAccent />
-                      <p className="text-xs font-semibold text-[#111111]">
-                        아직 작성된 일기가 없어요
-                      </p>
-                      <p className="text-[11px] text-[#777777]">
-                        오늘의 짧은 일기 칸이나 달력 날짜를 눌러 기록을 남겨보세요.
-                      </p>
+                      <p className="text-xs font-semibold text-[#111111]">아직 작성된 일기가 없어요</p>
+                      <p className="text-[11px] text-[#777777]">오늘의 짧은 일기 칸이나 달력 날짜를 눌러 기록을 남겨보세요.</p>
                     </div>
                   ) : (
                     savedDiaryEntries.map(([dateKey, text]) => (
@@ -3746,14 +3324,10 @@
                         className="bg-white hover:bg-[#F5F2EC] border border-black/8 rounded-2xl p-4 cursor-pointer transition-colors space-y-1.5"
                       >
                         <div className="flex items-center justify-between">
-                          <span className="text-xs font-bold text-[#111111]">
-                            {formatReadableDate(dateKey)}
-                          </span>
+                          <span className="text-xs font-bold text-[#111111]">{formatReadableDate(dateKey)}</span>
                           <span className="text-[10px] text-[#888888]">클릭해서 수정 →</span>
                         </div>
-                        <p className="text-xs text-[#444444] whitespace-pre-wrap leading-relaxed">
-                          {text}
-                        </p>
+                        <p className="text-xs text-[#444444] whitespace-pre-wrap leading-relaxed">{text}</p>
                       </div>
                     ))
                   )}
@@ -3762,7 +3336,7 @@
             </div>
           )}
 
-          {/* MODAL 6: CUTE QUOKKA ARCHIVE TIMELINE */}
+          {/* MODAL 6: INTERACTIVE TIMELINE (쿼카 아카이브 감성의 귀여운 가로 타임라인 창) */}
           {isTimelineModalOpen && (
             <div
               className="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6"
@@ -3770,65 +3344,63 @@
             >
               <div
                 onClick={(e) => e.stopPropagation()}
-                className={`w-full max-w-6xl max-h-[92vh] rounded-[34px] border shadow-2xl flex flex-col overflow-hidden transition-colors ${
+                className={`w-full max-w-6xl rounded-[32px] border shadow-2xl overflow-hidden flex flex-col max-h-[90vh] transition-colors duration-500 ${
                   isNightMode
                     ? 'bg-[#0D2852] border-[#F4DA6B]/30 text-[#F9F3DF]'
-                    : 'bg-[#B9D1DF] border-white/75 text-[#111111]'
+                    : 'bg-[#FAF8F4] border-white text-[#111111]'
                 }`}
               >
                 {/* 타임라인 상단 헤더 */}
                 <div
                   className={`px-6 py-4 sm:px-8 sm:py-5 border-b flex flex-wrap items-center justify-between gap-3 shrink-0 ${
-                    isNightMode ? 'border-[#F4DA6B]/18 bg-[#123263]/85' : 'border-white/65 bg-white/55'
+                    isNightMode
+                      ? 'bg-[#123264] border-[#F4DA6B]/20'
+                      : 'bg-[#B9D1DF]/55 border-[#111111]/10'
                   }`}
                 >
-                  <div className="flex items-center gap-3.5">
-                    {/* 미니 쿼카 배지 */}
+                  <div className="flex items-center gap-3">
                     <div
-                      className={`w-11 h-11 rounded-[18px] flex items-center justify-center shrink-0 shadow-xs border ${
+                      className={`w-10 h-10 rounded-2xl flex items-center justify-center shadow-xs shrink-0 ${
                         isNightMode
-                          ? 'bg-[#173E78] border-[#F4DA6B]/35'
-                          : 'bg-[#FAF8F4] border-white'
+                          ? 'bg-[#1B4684] border border-[#F4DA6B]/35'
+                          : 'bg-white border border-black/10'
                       }`}
                     >
-                      <svg viewBox="0 0 64 64" className="w-8 h-8">
-                        <circle cx="20" cy="18" r="7" fill="#B88968" />
-                        <circle cx="44" cy="18" r="7" fill="#B88968" />
-                        <circle cx="20" cy="18" r="3.5" fill="#8E6346" />
-                        <circle cx="44" cy="18" r="3.5" fill="#8E6346" />
-                        <ellipse cx="32" cy="35" rx="18" ry="16" fill="#C49674" />
-                        <circle cx="26" cy="31" r="2.2" fill="#1C1512" />
-                        <circle cx="38" cy="31" r="2.2" fill="#1C1512" />
-                        <ellipse cx="32" cy="37" rx="4.2" ry="3.2" fill="#1C1512" />
-                        <path d="M27,42 Q32,46 37,42" fill="none" stroke="#1C1512" strokeWidth="2.2" strokeLinecap="round" />
-                        <circle cx="21" cy="38" r="2.6" fill="#E37C6D" opacity="0.55" />
-                        <circle cx="43" cy="38" r="2.6" fill="#E37C6D" opacity="0.55" />
+                      <svg viewBox="0 0 60 60" className="w-7 h-7">
+                        <path
+                          d="M15,24 C11,17 13,9 19,8 C24,7 27,11 29,14 C32,13 36,13 39,14 C41,10 45,7 50,9 C55,11 55,19 52,24 C55,30 55,38 52,44 C54,50 56,56 57,60 L10,60 C11,54 14,47 17,41 C14,35 14,29 15,24 Z"
+                          fill="#B88966"
+                        />
+                        <circle cx="26" cy="28" r="2.2" fill="#1C1512" />
+                        <circle cx="38" cy="27" r="2.2" fill="#1C1512" />
+                        <ellipse cx="32" cy="34" rx="4.5" ry="3.8" fill="#1C1512" />
+                        <path d="M26,39 Q32,44 38,38" fill="none" stroke="#1C1512" strokeWidth="2" strokeLinecap="round" />
                       </svg>
                     </div>
                     <div>
                       <span
-                        className={`text-[10px] font-mono tracking-[0.2em] block ${
-                          isNightMode ? 'text-[#F4DA6B]/85' : 'text-[#1F2D38]/75'
+                        className={`text-[10px] font-mono tracking-widest block ${
+                          isNightMode ? 'text-[#F4DA6B]/85' : 'text-[#3B5263]'
                         }`}
                       >
-                        /04 · MEMORY PATH
+                        QUOKKA MEMORY ARCHIVE
                       </span>
-                      <h2
+                      <h3
                         className={`text-xl sm:text-2xl font-bold tracking-tight flex items-center gap-2 ${
                           isNightMode ? 'text-[#F4DA6B]' : 'text-[#111111]'
                         }`}
                       >
-                        <span>Quokka Memory Timeline</span>
+                        <span>My Little Timeline</span>
                         <span
-                          className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${
+                          className={`text-xs font-medium px-2.5 py-0.5 rounded-full ${
                             isNightMode
-                              ? 'bg-[#173E78] text-[#F4DA6B] border border-[#F4DA6B]/25'
-                              : 'bg-white/85 text-[#111111]'
+                              ? 'bg-[#F4DA6B]/20 text-[#F4DA6B]'
+                              : 'bg-white/85 text-[#3B5263]'
                           }`}
                         >
                           {sortedTimelineItems.length}개의 발자국
                         </span>
-                      </h2>
+                      </h3>
                     </div>
                   </div>
 
@@ -3837,27 +3409,28 @@
                       type="button"
                       onClick={() => {
                         if (isTimelineAddFormOpen) {
-                          setIsTimelineAddFormOpen(false);
                           resetTimelineForm();
+                          setIsTimelineAddFormOpen(false);
                         } else {
-                          handleOpenTimelineCreate();
+                          resetTimelineForm();
+                          setIsTimelineAddFormOpen(true);
                         }
                       }}
-                      className={`px-4 py-2 rounded-full text-xs font-medium transition-all shadow-xs ${
+                      className={`px-4 py-2 rounded-full text-xs font-semibold transition-all shadow-xs ${
                         isNightMode
-                          ? 'bg-[#F4DA6B] hover:bg-[#FCE686] text-[#0D2852] font-bold'
-                          : 'bg-[#111111] hover:bg-[#2A2A2A] text-white'
+                          ? 'bg-[#F4DA6B] hover:bg-[#FCE686] text-[#0D2852]'
+                          : 'bg-[#111111] hover:bg-[#2C2C2C] text-white'
                       }`}
                     >
-                      {isTimelineAddFormOpen ? '← 타임라인으로 돌아가기' : '+ 발자국 남기기'}
+                      {isTimelineAddFormOpen ? '✕ 입력창 닫기' : '+ 새 발자국 남기기'}
                     </button>
                     <button
                       type="button"
                       onClick={() => setIsTimelineModalOpen(false)}
-                      className={`w-8 h-8 rounded-full flex items-center justify-center text-xs transition-colors ${
+                      className={`w-9 h-9 rounded-full flex items-center justify-center text-sm transition-colors ${
                         isNightMode
-                          ? 'bg-[#173E78] text-[#F4DA6B] hover:bg-[#F4DA6B] hover:text-[#0D2852]'
-                          : 'bg-white/85 text-[#111111] hover:bg-[#111111] hover:text-white'
+                          ? 'bg-[#183E78] hover:bg-[#F4DA6B] hover:text-[#0D2852] text-[#F9F3DF]'
+                          : 'bg-white/85 hover:bg-[#111111] hover:text-white text-[#111111]'
                       }`}
                     >
                       ✕
@@ -3866,607 +3439,458 @@
                 </div>
 
                 {/* 본문 영역 */}
-                <div className="flex-1 overflow-y-auto p-5 sm:p-8 space-y-6">
-                  {isTimelineAddFormOpen ? (
-                    /* 기록 추가 / 수정 폼 */
+                <div className="flex-1 overflow-y-auto p-6 sm:p-8 space-y-6">
+                  {/* 새 타임라인 기록 추가 / 수정 폼 */}
+                  {isTimelineAddFormOpen && (
                     <form
                       onSubmit={handleSaveTimelineItem}
-                      className={`max-w-2xl mx-auto rounded-[28px] p-5 sm:p-7 border space-y-4 ${
+                      className={`rounded-[26px] p-5 border space-y-3.5 shadow-sm ${
                         isNightMode
-                          ? 'bg-[#143566]/95 border-[#F4DA6B]/25'
-                          : 'bg-[#FAF8F4]/95 border-white shadow-[0_8px_24px_rgba(25,45,60,0.08)]'
+                          ? 'bg-[#143566] border-[#F4DA6B]/30'
+                          : 'bg-white border-[#B9D1DF]/70'
                       }`}
                     >
-                      <div className="flex items-center justify-between border-b border-current/10 pb-3">
-                        <h3 className="text-sm font-bold">
-                          {editingTimelineId ? '✎ 발자국 기록 수정하기' : '🐾 새로운 발자국 기록 남기기'}
-                        </h3>
-                        <span className="text-[11px] opacity-65">연도 · 날짜순 자동 정렬</span>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div className="space-y-1">
-                          <label className="text-[11px] font-semibold opacity-80 block">
-                            날짜 (연도·월·일)
-                          </label>
-                          <input
-                            type="date"
-                            required
-                            value={tlDateInput}
-                            onChange={(e) => setTlDateInput(e.target.value)}
-                            className="w-full bg-white text-[#111111] border border-black/15 rounded-full px-4 py-2 text-xs font-medium focus:outline-none focus:ring-1 focus:ring-[#111111]"
-                          />
-                        </div>
-
-                        <div className="space-y-1">
-                          <label className="text-[11px] font-semibold opacity-80 block">
-                            발자국 컬러
-                          </label>
-                          <div className="flex items-center gap-2 py-1.5">
-                            {TIMELINE_NODE_COLORS.map((c) => (
-                              <button
-                                key={c.id}
-                                type="button"
-                                title={c.label}
-                                onClick={() => setTlColorInput(c.id)}
-                                style={{ backgroundColor: c.hex }}
-                                className={`w-6 h-6 rounded-full transition-transform ${
-                                  tlColorInput === c.id
-                                    ? 'scale-125 ring-2 ring-offset-2 ring-[#111111]'
-                                    : 'opacity-70 hover:opacity-100'
-                                }`}
-                              />
-                            ))}
-                          </div>
+                      <div className="flex items-center justify-between">
+                        <span
+                          className={`text-xs font-bold ${
+                            isNightMode ? 'text-[#F4DA6B]' : 'text-[#111111]'
+                          }`}
+                        >
+                          {editingTimelineId ? '✎ 타임라인 발자국 수정하기' : '🐾 새로운 타임라인 발자국 추가'}
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          {TIMELINE_NODE_COLORS.map((c) => (
+                            <button
+                              key={c.id}
+                              type="button"
+                              onClick={() => setTlColorInput(c.id)}
+                              title={c.label}
+                              style={{ backgroundColor: c.hex }}
+                              className={`w-5 h-5 rounded-full transition-transform ${
+                                tlColorInput === c.id
+                                  ? 'scale-125 ring-2 ring-offset-2 ring-current'
+                                  : 'opacity-70 hover:opacity-100'
+                              }`}
+                            />
+                          ))}
                         </div>
                       </div>
 
-                      <div className="space-y-1">
-                        <label className="text-[11px] font-semibold opacity-80 block">
-                          제목
-                        </label>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <input
+                          type="date"
+                          value={tlDateInput}
+                          onChange={(e) => setTlDateInput(e.target.value)}
+                          required
+                          className="bg-[#FAF8F4] text-[#111111] border border-black/15 rounded-2xl px-3.5 py-2 text-xs font-medium focus:outline-none focus:border-[#111111]"
+                        />
                         <input
                           type="text"
-                          required
                           value={tlTitleInput}
                           onChange={(e) => setTlTitleInput(e.target.value)}
-                          placeholder="예: 첫 포트폴리오 완성, 제주도 여행 기록..."
-                          className="w-full bg-white text-[#111111] border border-black/15 rounded-full px-4 py-2 text-xs font-medium focus:outline-none focus:ring-1 focus:ring-[#111111]"
+                          placeholder="사건 제목 (예: 첫 해외여행, 프로젝트 완성)"
+                          required
+                          className="sm:col-span-2 bg-[#FAF8F4] text-[#111111] border border-black/15 rounded-2xl px-4 py-2 text-xs font-semibold focus:outline-none focus:border-[#111111]"
                         />
                       </div>
 
-                      <div className="space-y-1">
-                        <label className="text-[11px] font-semibold opacity-80 block">
-                          타임라인 짧은 메모 (카드에 보이는 한 줄 요약)
-                        </label>
-                        <input
-                          type="text"
-                          maxLength={90}
-                          value={tlSummaryInput}
-                          onChange={(e) => setTlSummaryInput(e.target.value)}
-                          placeholder="가로 타임라인 카드에 보일 1~2줄 요약 문장을 적어주세요..."
-                          className="w-full bg-white text-[#111111] border border-black/15 rounded-full px-4 py-2 text-xs text-[#111111] focus:outline-none focus:ring-1 focus:ring-[#111111]"
-                        />
-                      </div>
+                      <input
+                        type="text"
+                        value={tlSummaryInput}
+                        onChange={(e) => setTlSummaryInput(e.target.value)}
+                        placeholder="타임라인에 보일 짧은 한 줄 설명..."
+                        className="w-full bg-[#FAF8F4] text-[#111111] border border-black/15 rounded-2xl px-4 py-2 text-xs focus:outline-none focus:border-[#111111]"
+                      />
 
-                      <div className="space-y-1">
-                        <label className="text-[11px] font-semibold opacity-80 block">
-                          자세한 이야기 (발자국 원을 눌렀을 때 열리는 상세 기록)
-                        </label>
-                        <textarea
-                          rows={4}
-                          value={tlDetailInput}
-                          onChange={(e) => setTlDetailInput(e.target.value)}
-                          placeholder="그날의 자세한 과정, 느낀 점, 링크나 메모를 자유롭게 적어주세요..."
-                          className="w-full bg-white text-[#111111] border border-black/15 rounded-2xl p-3.5 text-xs leading-relaxed resize-none focus:outline-none focus:ring-1 focus:ring-[#111111]"
-                        />
-                      </div>
+                      <textarea
+                        rows={2}
+                        value={tlDetailInput}
+                        onChange={(e) => setTlDetailInput(e.target.value)}
+                        placeholder="동그라미를 눌렀을 때 펼쳐질 자세한 이야기나 메모..."
+                        className="w-full bg-[#FAF8F4] text-[#111111] border border-black/15 rounded-2xl px-4 py-2 text-xs resize-none focus:outline-none focus:border-[#111111]"
+                      />
 
-                      {/* 사진 및 자료 첨부 */}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                        <div className="space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                        <div className="flex items-center gap-2">
                           <button
                             type="button"
-                            onClick={() => tlImageFileRef.current?.click()}
-                            className={`w-full py-2 px-4 rounded-full text-xs font-medium border transition-colors ${
-                              isNightMode
-                                ? 'bg-[#194484] border-[#F4DA6B]/30 text-[#F9F3DF] hover:bg-[#F4DA6B] hover:text-[#0D2852]'
-                                : 'bg-[#EFECE6] border-black/10 text-[#111111] hover:bg-[#E2DDD4]'
-                            }`}
+                            onClick={() => tlFileRef.current?.click()}
+                            className="px-3.5 py-1.5 rounded-full bg-[#EFECE6] hover:bg-[#E2DDD4] text-[#111111] text-xs font-medium transition-colors"
                           >
-                            🖼️ 사진 이미지 첨부
+                            📎 사진 또는 자료 파일 첨부
                           </button>
                           <input
-                            ref={tlImageFileRef}
-                            type="file"
-                            accept="image/*"
-                            onChange={handleTimelineImageUpload}
-                            className="hidden"
-                          />
-                          {tlImageInput && (
-                            <div className="relative inline-block">
-                              <img
-                                src={tlImageInput}
-                                alt="타임라인 미리보기"
-                                className="h-20 rounded-xl object-cover border border-black/15"
-                              />
-                              <button
-                                type="button"
-                                onClick={() => setTlImageInput(null)}
-                                className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-[#111111] text-white text-[10px] flex items-center justify-center"
-                              >
-                                ✕
-                              </button>
-                            </div>
-                          )}
-                        </div>
-
-                        <div className="space-y-2">
-                          <button
-                            type="button"
-                            onClick={() => tlAttachmentFileRef.current?.click()}
-                            className={`w-full py-2 px-4 rounded-full text-xs font-medium border transition-colors ${
-                              isNightMode
-                                ? 'bg-[#194484] border-[#F4DA6B]/30 text-[#F9F3DF] hover:bg-[#F4DA6B] hover:text-[#0D2852]'
-                                : 'bg-[#EFECE6] border-black/10 text-[#111111] hover:bg-[#E2DDD4]'
-                            }`}
-                          >
-                            📎 자료 파일 첨부 (PDF, 문서, ZIP 등)
-                          </button>
-                          <input
-                            ref={tlAttachmentFileRef}
+                            ref={tlFileRef}
                             type="file"
                             onChange={handleTimelineFileUpload}
                             className="hidden"
                           />
                           {tlAttachmentInput && (
-                            <div className="flex items-center justify-between bg-white text-[#111111] border border-black/10 rounded-xl px-3 py-1.5 text-[11px]">
-                              <span className="truncate font-medium">
-                                📄 {tlAttachmentInput.name} ({formatBytes(tlAttachmentInput.size)})
-                              </span>
+                            <span className="text-[11px] px-3 py-1 rounded-full bg-[#FFF5D6] text-[#111111] font-medium flex items-center gap-1.5">
+                              <span className="truncate max-w-[160px]">{tlAttachmentInput.name}</span>
                               <button
                                 type="button"
                                 onClick={() => setTlAttachmentInput(null)}
-                                className="text-[#D9383A] ml-2 shrink-0"
+                                className="text-[#D9383A] font-bold"
                               >
                                 ✕
                               </button>
-                            </div>
+                            </span>
                           )}
                         </div>
-                      </div>
 
-                      <div className="flex items-center justify-end gap-2 pt-3 border-t border-current/10">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setIsTimelineAddFormOpen(false);
-                            resetTimelineForm();
-                          }}
-                          className="px-4 py-2 rounded-full text-xs font-medium opacity-75 hover:opacity-100"
-                        >
-                          취소
-                        </button>
                         <button
                           type="submit"
-                          className={`px-5 py-2 rounded-full text-xs font-medium ${
+                          className={`px-5 py-2 rounded-full text-xs font-semibold transition-all ${
                             isNightMode
-                              ? 'bg-[#F4DA6B] text-[#0D2852] font-bold hover:bg-[#FCE686]'
-                              : 'bg-[#111111] text-white hover:bg-[#2A2A2A]'
+                              ? 'bg-[#F4DA6B] hover:bg-[#FCE686] text-[#0D2852]'
+                              : 'bg-[#111111] hover:bg-[#2C2C2C] text-white'
                           }`}
                         >
-                          저장하기
+                          {editingTimelineId ? '수정 완료' : '타임라인에 저장'}
                         </button>
                       </div>
                     </form>
-                  ) : sortedTimelineItems.length === 0 ? (
-                    <div className="py-16 text-center space-y-3">
+                  )}
+
+                  {/* 가로 선 위아래 번갈아 배치되는 귀여운 쿼카 타임라인 그래프 */}
+                  {sortedTimelineItems.length === 0 ? (
+                    <div
+                      className={`rounded-[28px] p-12 text-center space-y-2 border ${
+                        isNightMode
+                          ? 'bg-[#143566]/80 border-[#F4DA6B]/20'
+                          : 'bg-white border-black/8'
+                      }`}
+                    >
                       <CupQuokkaAccent />
-                      <p className="text-sm font-bold">아직 타임라인에 기록된 순간이 없어요</p>
+                      <p className="text-sm font-bold">아직 타임라인에 기록된 발자국이 없어요</p>
                       <p className="text-xs opacity-75">
-                        우측 상단의 &lsquo;+ 발자국 남기기&rsquo; 버튼을 눌러 첫 번째 발자취를 남겨보세요.
+                        우측 상단의 &lsquo;+ 새 발자국 남기기&rsquo; 버튼을 눌러 나만의 연대기를 만들어보세요!
                       </p>
                     </div>
                   ) : (
-                    <>
-                      {/* 1) 쿼카 아카이브 톤앤매너에 맞춘 귀엽고 포근한 가로 타임라인 */}
-                      <div
-                        className={`rounded-[30px] border p-5 sm:p-7 overflow-x-auto timeline-horizontal-scroll relative ${
-                          isNightMode
-                            ? 'bg-[#133466]/90 border-[#F4DA6B]/25 shadow-[0_8px_28px_rgba(4,12,28,0.3)]'
-                            : 'bg-[#FAF8F4]/92 border-white shadow-[0_8px_24px_rgba(25,45,60,0.06)]'
-                        }`}
-                      >
-                        <div className="min-w-max px-6 py-3 flex items-center relative">
-                          {/* 좌측 시작 마시멜로 도트 */}
-                          <div
-                            className={`w-3.5 h-3.5 rounded-full shrink-0 z-10 border-2 ${
-                              isNightMode
-                                ? 'bg-[#F4DA6B] border-[#0D2852]'
-                                : 'bg-[#D65A47] border-white shadow-xs'
-                            }`}
-                          />
+                    <div
+                      className={`rounded-[28px] p-5 sm:p-7 border overflow-x-auto timeline-horizontal-scroll ${
+                        isNightMode
+                          ? 'bg-[#133363]/90 border-[#F4DA6B]/20'
+                          : 'bg-white border-[#B9D1DF]/65 shadow-[0_6px_24px_rgba(25,45,60,0.05)]'
+                      }`}
+                    >
+                      <div className="min-w-max px-6 py-3 flex items-center relative">
+                        {/* 왼쪽 시작 점 */}
+                        <div
+                          className={`w-3.5 h-3.5 rounded-full shrink-0 z-10 border-2 ${
+                            isNightMode
+                              ? 'bg-[#F4DA6B] border-[#0D2852]'
+                              : 'bg-[#B88966] border-white shadow-xs'
+                          }`}
+                        />
 
-                          {/* 포근한 스티치 점선 연결선 */}
-                          <div
-                            className={`h-0 flex-1 absolute left-9 right-9 top-1/2 -translate-y-1/2 border-t-2 border-dashed ${
-                              isNightMode ? 'border-[#F4DA6B]/45' : 'border-[#B88968]/55'
-                            }`}
-                          />
+                        {sortedTimelineItems.map((item, idx) => {
+                          const isTop = idx % 2 === 0;
+                          const colorObj =
+                            TIMELINE_NODE_COLORS.find((c) => c.id === item.color) ||
+                            TIMELINE_NODE_COLORS[0];
+                          const isSelected = selectedTimelineId === item.id;
+                          const [yStr, mStr, dStr] = (item.date || '').split('-');
 
-                          <div className="flex items-center gap-6 sm:gap-9 px-6 relative z-10">
-                            {sortedTimelineItems.map((item, idx) => {
-                              const isTop = idx % 2 === 0;
-                              const isSelected = selectedTimelineItem?.id === item.id;
-                              const colorObj =
-                                TIMELINE_NODE_COLORS.find((c) => c.id === item.color) ||
-                                TIMELINE_NODE_COLORS[idx % TIMELINE_NODE_COLORS.length];
-                              const [yearPart, monthPart, dayPart] = item.date.split('-');
+                          return (
+                            <div
+                              key={item.id}
+                              className="relative flex flex-col items-center w-60 sm:w-64 shrink-0"
+                            >
+                              {/* 가로 연결 점선 (스티치 느낌) */}
+                              <div
+                                className={`absolute top-1/2 left-0 right-0 -translate-y-1/2 border-t-2 border-dashed z-0 ${
+                                  isNightMode ? 'border-[#F4DA6B]/45' : 'border-[#B88966]/45'
+                                }`}
+                              />
 
-                              return (
-                                <div
-                                  key={item.id}
-                                  onClick={() => setSelectedTimelineId(item.id)}
-                                  className="w-48 sm:w-52 h-[330px] relative flex flex-col items-center justify-center cursor-pointer group select-none"
-                                >
-                                  {/* 위쪽 카드 (짝수 인덱스) */}
-                                  {isTop ? (
-                                    <>
-                                      <div
-                                        style={
-                                          !isNightMode
-                                            ? {
-                                                backgroundColor: isSelected ? '#FFFFFF' : colorObj.softBg,
-                                                borderColor: isSelected ? colorObj.hex : colorObj.softBorder
-                                              }
-                                            : undefined
-                                        }
-                                        className={`absolute top-0 left-0 right-0 p-3 rounded-[22px] border transition-all duration-300 text-left ${
-                                          isNightMode
-                                            ? isSelected
-                                              ? 'bg-[#1B4684] border-[#F4DA6B] shadow-[0_6px_18px_rgba(4,12,28,0.4)] -translate-y-0.5'
-                                              : 'bg-[#173B72]/85 border-[#F4DA6B]/20 opacity-85 group-hover:opacity-100'
-                                            : isSelected
-                                            ? 'shadow-[0_8px_20px_rgba(25,45,60,0.1)] -translate-y-0.5 ring-1 ring-[#111111]/10'
-                                            : 'opacity-90 group-hover:opacity-100'
-                                        }`}
-                                      >
-                                        <div className="flex items-center justify-between gap-1.5">
-                                          <h4 className="text-xs font-bold truncate">
-                                            {item.title}
-                                          </h4>
-                                          {(item.image || item.attachment) && (
-                                            <span className="text-[10px] shrink-0 bg-white/80 px-1.5 py-0.5 rounded-full">
-                                              {item.image ? '🖼️' : ''}
-                                              {item.attachment ? '📎' : ''}
-                                            </span>
-                                          )}
-                                        </div>
-                                        <p
-                                          className={`text-[10.5px] leading-snug mt-1.5 line-clamp-3 break-keep ${
-                                            isNightMode ? 'text-[#DCE7F7]/85' : 'text-[#4A433D]'
-                                          }`}
-                                        >
-                                          {item.summary || item.detail || '발자국을 눌러 자세히 보기'}
-                                        </p>
-                                      </div>
-
-                                      {/* 카드 하단 꼬리 + 점선 줄기 */}
-                                      <div className="absolute top-[112px] bottom-1/2 flex flex-col items-center">
-                                        <span
-                                          style={{ backgroundColor: colorObj.hex }}
-                                          className="w-2.5 h-2.5 rounded-full shrink-0 border-2 border-white shadow-2xs"
-                                        />
-                                        <span
-                                          style={{ borderColor: colorObj.hex }}
-                                          className="w-0 flex-1 border-l-2 border-dotted opacity-70"
-                                        />
-                                      </div>
-
-                                      {/* 가로선 위 발자국/클릭 원 버튼 */}
-                                      <button
-                                        type="button"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          setSelectedTimelineId(item.id);
-                                        }}
-                                        style={{ backgroundColor: colorObj.hex }}
-                                        title="클릭하여 자세히 보기"
-                                        className={`w-6 h-6 rounded-full z-20 transition-all duration-300 flex items-center justify-center border-2 border-white shadow-sm ${
-                                          isSelected
-                                            ? 'scale-125 ring-4 ring-[#111111]/15'
-                                            : 'group-hover:scale-115'
-                                        }`}
-                                      >
-                                        <span className="w-2 h-2 rounded-full bg-white" />
-                                      </button>
-
-                                      {/* 가로선 아래 캡슐형 연도·날짜 라벨 */}
-                                      <div
-                                        style={
-                                          !isNightMode
-                                            ? { backgroundColor: colorObj.softBg, borderColor: colorObj.softBorder }
-                                            : undefined
-                                        }
-                                        className={`absolute top-[calc(50%+16px)] px-3 py-1 rounded-full border text-center transition-transform ${
-                                          isNightMode
-                                            ? 'bg-[#173B72] border-[#F4DA6B]/25'
-                                            : ''
-                                        } ${isSelected ? 'scale-105' : ''}`}
-                                      >
-                                        <div
-                                          style={{ color: isNightMode ? '#F4DA6B' : colorObj.badgeText }}
-                                          className="text-xs font-extrabold tracking-tight leading-none"
-                                        >
-                                          {yearPart}
-                                        </div>
-                                        <div className="text-[9.5px] font-mono opacity-75 mt-0.5 leading-none">
-                                          {monthPart}.{dayPart}
-                                        </div>
-                                      </div>
-                                    </>
-                                  ) : (
-                                    /* 아래쪽 카드 (홀수 인덱스) */
-                                    <>
-                                      {/* 가로선 위 캡슐형 연도·날짜 라벨 */}
-                                      <div
-                                        style={
-                                          !isNightMode
-                                            ? { backgroundColor: colorObj.softBg, borderColor: colorObj.softBorder }
-                                            : undefined
-                                        }
-                                        className={`absolute bottom-[calc(50%+16px)] px-3 py-1 rounded-full border text-center transition-transform ${
-                                          isNightMode
-                                            ? 'bg-[#173B72] border-[#F4DA6B]/25'
-                                            : ''
-                                        } ${isSelected ? 'scale-105' : ''}`}
-                                      >
-                                        <div
-                                          style={{ color: isNightMode ? '#F4DA6B' : colorObj.badgeText }}
-                                          className="text-xs font-extrabold tracking-tight leading-none"
-                                        >
-                                          {yearPart}
-                                        </div>
-                                        <div className="text-[9.5px] font-mono opacity-75 mt-0.5 leading-none">
-                                          {monthPart}.{dayPart}
-                                        </div>
-                                      </div>
-
-                                      {/* 가로선 위 발자국/클릭 원 버튼 */}
-                                      <button
-                                        type="button"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          setSelectedTimelineId(item.id);
-                                        }}
-                                        style={{ backgroundColor: colorObj.hex }}
-                                        title="클릭하여 자세히 보기"
-                                        className={`w-6 h-6 rounded-full z-20 transition-all duration-300 flex items-center justify-center border-2 border-white shadow-sm ${
-                                          isSelected
-                                            ? 'scale-125 ring-4 ring-[#111111]/15'
-                                            : 'group-hover:scale-115'
-                                        }`}
-                                      >
-                                        <span className="w-2 h-2 rounded-full bg-white" />
-                                      </button>
-
-                                      {/* 점선 줄기 + 카드 상단 꼬리 */}
-                                      <div className="absolute top-1/2 bottom-[112px] flex flex-col items-center">
-                                        <span
-                                          style={{ borderColor: colorObj.hex }}
-                                          className="w-0 flex-1 border-l-2 border-dotted opacity-70"
-                                        />
-                                        <span
-                                          style={{ backgroundColor: colorObj.hex }}
-                                          className="w-2.5 h-2.5 rounded-full shrink-0 border-2 border-white shadow-2xs"
-                                        />
-                                      </div>
-
-                                      {/* 하단 카드 */}
-                                      <div
-                                        style={
-                                          !isNightMode
-                                            ? {
-                                                backgroundColor: isSelected ? '#FFFFFF' : colorObj.softBg,
-                                                borderColor: isSelected ? colorObj.hex : colorObj.softBorder
-                                              }
-                                            : undefined
-                                        }
-                                        className={`absolute bottom-0 left-0 right-0 p-3 rounded-[22px] border transition-all duration-300 text-left ${
-                                          isNightMode
-                                            ? isSelected
-                                              ? 'bg-[#1B4684] border-[#F4DA6B] shadow-[0_6px_18px_rgba(4,12,28,0.4)] translate-y-0.5'
-                                              : 'bg-[#173B72]/85 border-[#F4DA6B]/20 opacity-85 group-hover:opacity-100'
-                                            : isSelected
-                                            ? 'shadow-[0_8px_20px_rgba(25,45,60,0.1)] translate-y-0.5 ring-1 ring-[#111111]/10'
-                                            : 'opacity-90 group-hover:opacity-100'
-                                        }`}
-                                      >
-                                        <div className="flex items-center justify-between gap-1.5">
-                                          <h4 className="text-xs font-bold truncate">
-                                            {item.title}
-                                          </h4>
-                                          {(item.image || item.attachment) && (
-                                            <span className="text-[10px] shrink-0 bg-white/80 px-1.5 py-0.5 rounded-full">
-                                              {item.image ? '🖼️' : ''}
-                                              {item.attachment ? '📎' : ''}
-                                            </span>
-                                          )}
-                                        </div>
-                                        <p
-                                          className={`text-[10.5px] leading-snug mt-1.5 line-clamp-3 break-keep ${
-                                            isNightMode ? 'text-[#DCE7F7]/85' : 'text-[#4A433D]'
-                                          }`}
-                                        >
-                                          {item.summary || item.detail || '발자국을 눌러 자세히 보기'}
-                                        </p>
-                                      </div>
-                                    </>
-                                  )}
-                                </div>
-                              );
-                            })}
-                          </div>
-
-                          {/* 우측 끝 사과/별빛 도트 */}
-                          <div
-                            className={`w-3.5 h-3.5 rounded-full shrink-0 z-10 border-2 ${
-                              isNightMode
-                                ? 'bg-[#F4DA6B] border-[#0D2852]'
-                                : 'bg-[#D65A47] border-white shadow-xs'
-                            }`}
-                          />
-                        </div>
-                      </div>
-
-                      {/* 2) 선택된 원(노드)의 상세 보기 & 사진/자료 다운로드 카드 */}
-                      {selectedTimelineItem && (() => {
-                        const activeColor =
-                          TIMELINE_NODE_COLORS.find((c) => c.id === selectedTimelineItem.color) ||
-                          TIMELINE_NODE_COLORS[0];
-
-                        return (
-                          <div
-                            style={
-                              !isNightMode
-                                ? { borderColor: activeColor.softBorder }
-                                : undefined
-                            }
-                            className={`rounded-[28px] border p-5 sm:p-7 transition-all ${
-                              isNightMode
-                                ? 'bg-[#143566]/95 border-[#F4DA6B]/25'
-                                : 'bg-[#FAF8F4] shadow-[0_8px_24px_rgba(25,45,60,0.06)]'
-                            }`}
-                          >
-                            <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-current/10">
-                              <div className="space-y-1.5">
-                                <div className="flex items-center gap-2">
-                                  <span
-                                    style={
-                                      !isNightMode
-                                        ? {
-                                            backgroundColor: activeColor.softBg,
-                                            color: activeColor.badgeText,
-                                            borderColor: activeColor.softBorder
-                                          }
-                                        : undefined
+                              {/* 상단 영역 */}
+                              <div className="h-44 flex flex-col justify-end items-center pb-2 w-full px-2.5 z-10">
+                                {isTop ? (
+                                  <div
+                                    onClick={() =>
+                                      setSelectedTimelineId((prev) =>
+                                        prev === item.id ? null : item.id
+                                      )
                                     }
-                                    className={`px-3 py-0.5 rounded-full text-[11px] font-bold border inline-flex items-center gap-1.5 ${
-                                      isNightMode ? 'bg-[#1B4684] text-[#F4DA6B] border-[#F4DA6B]/30' : ''
+                                    className={`w-full rounded-[20px] p-3.5 cursor-pointer transition-all border ${
+                                      isNightMode
+                                        ? isSelected
+                                          ? 'bg-[#1D4B8F] border-[#F4DA6B] ring-2 ring-[#F4DA6B]/40 -translate-y-1 shadow-lg'
+                                          : 'bg-[#173D76]/95 border-[#F4DA6B]/20 hover:border-[#F4DA6B]/60 hover:-translate-y-0.5'
+                                        : isSelected
+                                        ? `${colorObj.softBg} ring-2 ring-[#111111]/25 -translate-y-1 shadow-md`
+                                        : 'bg-[#FAF8F4] hover:bg-white border-black/8 hover:-translate-y-0.5 shadow-[0_2px_10px_rgba(25,45,60,0.04)]'
                                     }`}
                                   >
-                                    <span
-                                      style={{ backgroundColor: activeColor.hex }}
-                                      className="w-2 h-2 rounded-full inline-block"
-                                    />
-                                    <span>{formatReadableDate(selectedTimelineItem.date)}</span>
-                                  </span>
-                                </div>
-                                <h3 className="text-lg sm:text-xl font-bold">
-                                  {selectedTimelineItem.title}
-                                </h3>
-                                {selectedTimelineItem.summary && (
-                                  <p className="text-xs font-medium opacity-75">
-                                    {selectedTimelineItem.summary}
-                                  </p>
-                                )}
-                              </div>
-
-                              <div className="flex items-center gap-1.5">
-                                <button
-                                  type="button"
-                                  onClick={() => handleOpenTimelineEdit(selectedTimelineItem)}
-                                  className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors ${
-                                    isNightMode
-                                      ? 'bg-[#1B4684] text-[#F4DA6B] hover:bg-[#F4DA6B] hover:text-[#0D2852]'
-                                      : 'bg-[#EFECE6] text-[#111111] hover:bg-[#111111] hover:text-white'
-                                  }`}
-                                >
-                                  ✎ 수정
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleDeleteTimelineItem(selectedTimelineItem.id)}
-                                  className="px-3.5 py-1.5 rounded-full text-xs font-medium bg-[#D65A47]/15 text-[#B53A28] hover:bg-[#D65A47] hover:text-white transition-colors"
-                                >
-                                  🗑 삭제
-                                </button>
-                              </div>
-                            </div>
-
-                            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 pt-4 items-start">
-                              <div
-                                className={`${
-                                  selectedTimelineItem.image ? 'lg:col-span-7' : 'lg:col-span-12'
-                                } space-y-4`}
-                              >
-                                <p className="text-xs sm:text-sm leading-relaxed whitespace-pre-wrap break-keep opacity-90">
-                                  {selectedTimelineItem.detail ||
-                                    selectedTimelineItem.summary ||
-                                    '작성된 상세 설명이 없습니다.'}
-                                </p>
-
-                                {/* 첨부된 사진 및 자료 다운로드 바 */}
-                                {(selectedTimelineItem.image || selectedTimelineItem.attachment) && (
-                                  <div className="flex flex-wrap items-center gap-2 pt-2">
-                                    {selectedTimelineItem.image && (
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          handleDownloadDataUrl(
-                                            selectedTimelineItem.image,
-                                            `timeline-photo-${selectedTimelineItem.date}.png`
-                                          )
-                                        }
-                                        className={`px-4 py-2 rounded-full text-xs font-medium transition-colors flex items-center gap-1.5 ${
-                                          isNightMode
-                                            ? 'bg-[#F4DA6B] text-[#0D2852] font-bold hover:bg-[#FCE686]'
-                                            : 'bg-[#111111] text-white hover:bg-[#2A2A2A]'
-                                        }`}
+                                    <div className="flex items-center justify-between gap-1">
+                                      <span
+                                        style={{ color: isNightMode ? '#F4DA6B' : colorObj.hex }}
+                                        className="text-xs font-extrabold tracking-tight"
                                       >
-                                        <span>⬇ 첨부 사진 다운로드</span>
-                                      </button>
-                                    )}
-
-                                    {selectedTimelineItem.attachment && (
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          handleDownloadDataUrl(
-                                            selectedTimelineItem.attachment.dataUrl,
-                                            selectedTimelineItem.attachment.name
-                                          )
-                                        }
-                                        className={`px-4 py-2 rounded-full text-xs font-medium border transition-colors flex items-center gap-1.5 ${
-                                          isNightMode
-                                            ? 'bg-[#194484] border-[#F4DA6B]/40 text-[#F9F3DF] hover:bg-[#F4DA6B] hover:text-[#0D2852]'
-                                            : 'bg-[#EFECE6] border-black/15 text-[#111111] hover:bg-[#111111] hover:text-white'
-                                        }`}
-                                      >
-                                        <span>
-                                          ⬇ 자료 다운로드: {selectedTimelineItem.attachment.name}{' '}
-                                          ({formatBytes(selectedTimelineItem.attachment.size)})
+                                        {yStr} · {Number(mStr)}/{Number(dStr)}
+                                      </span>
+                                      {item.attachment && (
+                                        <span className="text-[11px] bg-white/80 text-[#111111] px-1.5 py-0.2 rounded-full">
+                                          📎
                                         </span>
-                                      </button>
-                                    )}
+                                      )}
+                                    </div>
+                                    <div
+                                      className={`text-xs sm:text-[13px] font-bold mt-1 truncate ${
+                                        isNightMode ? 'text-[#F9F3DF]' : 'text-[#111111]'
+                                      }`}
+                                    >
+                                      {item.title}
+                                    </div>
+                                    <p
+                                      className={`text-[11px] mt-1 line-clamp-2 leading-snug break-keep ${
+                                        isNightMode ? 'text-[#DCE7F7]/85' : 'text-[#555555]'
+                                      }`}
+                                    >
+                                      {item.summary || item.detail || '동그라미를 눌러 자세히 보기'}
+                                    </p>
+                                  </div>
+                                ) : (
+                                  <div className="pb-2 text-center">
+                                    <span
+                                      style={{
+                                        backgroundColor: isNightMode ? '#1A4380' : '#FAF8F4',
+                                        color: isNightMode ? '#F4DA6B' : colorObj.hex,
+                                        borderColor: isNightMode ? 'rgba(244,218,107,0.35)' : `${colorObj.hex}55`
+                                      }}
+                                      className="inline-block px-3 py-1 rounded-full text-xs font-extrabold border shadow-2xs"
+                                    >
+                                      {yStr}.{mStr}.{dStr}
+                                    </span>
                                   </div>
                                 )}
                               </div>
 
-                              {selectedTimelineItem.image && (
-                                <div className="lg:col-span-5">
-                                  <img
-                                    src={selectedTimelineItem.image}
-                                    alt={selectedTimelineItem.title}
-                                    className="w-full max-h-64 object-cover rounded-[22px] border border-black/10 shadow-xs"
-                                  />
-                                </div>
+                              {/* 수직 연결선 (상단 카드 -> 중앙 노드) */}
+                              {isTop && (
+                                <div
+                                  style={{ backgroundColor: colorObj.hex }}
+                                  className="w-0.5 h-3.5 z-10 opacity-75"
+                                />
                               )}
+
+                              {/* 중앙 가로선 위의 클릭 가능한 귀여운 원 표시(Node) */}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setSelectedTimelineId((prev) =>
+                                    prev === item.id ? null : item.id
+                                  )
+                                }
+                                title="클릭하여 상세 내용 및 첨부 자료 보기"
+                                style={{
+                                  backgroundColor: colorObj.hex,
+                                  boxShadow: isSelected
+                                    ? `0 0 0 6px ${isNightMode ? 'rgba(244,218,107,0.3)' : 'rgba(184,137,102,0.28)'}`
+                                    : undefined
+                                }}
+                                className={`w-6 h-6 rounded-full border-[3px] z-20 flex items-center justify-center transition-transform duration-300 cursor-pointer ${
+                                  isNightMode ? 'border-[#0D2852]' : 'border-white shadow-sm'
+                                } ${isSelected ? 'scale-125' : 'hover:scale-125'}`}
+                              >
+                                <span className="w-2 h-2 rounded-full bg-white" />
+                              </button>
+
+                              {/* 수직 연결선 (중앙 노드 -> 하단 카드) */}
+                              {!isTop && (
+                                <div
+                                  style={{ backgroundColor: colorObj.hex }}
+                                  className="w-0.5 h-3.5 z-10 opacity-75"
+                                />
+                              )}
+
+                              {/* 하단 영역 */}
+                              <div className="h-44 flex flex-col justify-start items-center pt-2 w-full px-2.5 z-10">
+                                {!isTop ? (
+                                  <div
+                                    onClick={() =>
+                                      setSelectedTimelineId((prev) =>
+                                        prev === item.id ? null : item.id
+                                      )
+                                    }
+                                    className={`w-full rounded-[20px] p-3.5 cursor-pointer transition-all border ${
+                                      isNightMode
+                                        ? isSelected
+                                          ? 'bg-[#1D4B8F] border-[#F4DA6B] ring-2 ring-[#F4DA6B]/40 translate-y-1 shadow-lg'
+                                          : 'bg-[#173D76]/95 border-[#F4DA6B]/20 hover:border-[#F4DA6B]/60 hover:translate-y-0.5'
+                                        : isSelected
+                                        ? `${colorObj.softBg} ring-2 ring-[#111111]/25 translate-y-1 shadow-md`
+                                        : 'bg-[#FAF8F4] hover:bg-white border-black/8 hover:translate-y-0.5 shadow-[0_2px_10px_rgba(25,45,60,0.04)]'
+                                    }`}
+                                  >
+                                    <div className="flex items-center justify-between gap-1">
+                                      <span
+                                        style={{ color: isNightMode ? '#F4DA6B' : colorObj.hex }}
+                                        className="text-xs font-extrabold tracking-tight"
+                                      >
+                                        {yStr} · {Number(mStr)}/{Number(dStr)}
+                                      </span>
+                                      {item.attachment && (
+                                        <span className="text-[11px] bg-white/80 text-[#111111] px-1.5 py-0.2 rounded-full">
+                                          📎
+                                        </span>
+                                      )}
+                                    </div>
+                                    <div
+                                      className={`text-xs sm:text-[13px] font-bold mt-1 truncate ${
+                                        isNightMode ? 'text-[#F9F3DF]' : 'text-[#111111]'
+                                      }`}
+                                    >
+                                      {item.title}
+                                    </div>
+                                    <p
+                                      className={`text-[11px] mt-1 line-clamp-2 leading-snug break-keep ${
+                                        isNightMode ? 'text-[#DCE7F7]/85' : 'text-[#555555]'
+                                      }`}
+                                    >
+                                      {item.summary || item.detail || '동그라미를 눌러 자세히 보기'}
+                                    </p>
+                                  </div>
+                                ) : (
+                                  <div className="pt-2 text-center">
+                                    <span
+                                      style={{
+                                        backgroundColor: isNightMode ? '#1A4380' : '#FAF8F4',
+                                        color: isNightMode ? '#F4DA6B' : colorObj.hex,
+                                        borderColor: isNightMode ? 'rgba(244,218,107,0.35)' : `${colorObj.hex}55`
+                                      }}
+                                      className="inline-block px-3 py-1 rounded-full text-xs font-extrabold border shadow-2xs"
+                                    >
+                                      {yStr}.{mStr}.{dStr}
+                                    </span>
+                                  </div>
+                                )}
+                              </div>
                             </div>
+                          );
+                        })}
+
+                        {/* 오른쪽 끝 점 */}
+                        <div
+                          className={`w-3.5 h-3.5 rounded-full shrink-0 z-10 border-2 ${
+                            isNightMode
+                              ? 'bg-[#F4DA6B] border-[#0D2852]'
+                              : 'bg-[#B88966] border-white shadow-xs'
+                          }`}
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {/* 원 표시(Node) 클릭 시 열리는 상세 보기 & 첨부 자료 다운로드 카드 */}
+                  {selectedTimelineItem && (
+                    <div
+                      className={`rounded-[26px] p-5 sm:p-6 border space-y-4 transition-all ${
+                        isNightMode
+                          ? 'bg-[#163B73] border-[#F4DA6B]/40 text-[#F9F3DF]'
+                          : 'bg-white border-[#B9D1DF] text-[#111111] shadow-md'
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-current/10 pb-3">
+                        <div>
+                          <span
+                            className={`text-[11px] font-mono px-2.5 py-0.5 rounded-full inline-block mb-1 ${
+                              isNightMode
+                                ? 'bg-[#F4DA6B]/20 text-[#F4DA6B]'
+                                : 'bg-[#FAF8F4] text-[#5E2C1A] border border-black/10'
+                            }`}
+                          >
+                            {formatReadableDate(selectedTimelineItem.date)}
+                          </span>
+                          <h4 className="text-lg font-bold">{selectedTimelineItem.title}</h4>
+                        </div>
+
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleStartEditTimelineItem(selectedTimelineItem)}
+                            className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
+                              isNightMode
+                                ? 'bg-[#0D2852] text-[#F4DA6B] hover:bg-[#F4DA6B] hover:text-[#0D2852]'
+                                : 'bg-[#EFECE6] hover:bg-[#111111] hover:text-white text-[#111111]'
+                            }`}
+                          >
+                            ✎ 수정
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteTimelineItem(selectedTimelineItem.id)}
+                            className="px-3 py-1.5 rounded-full bg-[#D9383A]/15 hover:bg-[#D9383A] text-[#D9383A] hover:text-white text-xs font-medium transition-colors"
+                          >
+                            삭제
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedTimelineId(null)}
+                            className="w-7 h-7 rounded-full bg-current/10 flex items-center justify-center text-xs"
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      </div>
+
+                      {selectedTimelineItem.summary && (
+                        <p className="text-xs sm:text-sm font-semibold opacity-95">
+                          {selectedTimelineItem.summary}
+                        </p>
+                      )}
+
+                      {selectedTimelineItem.detail && (
+                        <p className="text-xs sm:text-[13px] leading-relaxed whitespace-pre-wrap opacity-85">
+                          {selectedTimelineItem.detail}
+                        </p>
+                      )}
+
+                      {/* 첨부 사진 / 자료 표시 및 다운로드 */}
+                      {selectedTimelineItem.attachment && (
+                        <div
+                          className={`rounded-2xl p-4 border space-y-3 ${
+                            isNightMode
+                              ? 'bg-[#0F2C59] border-[#F4DA6B]/25'
+                              : 'bg-[#FAF8F4] border-black/10'
+                          }`}
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className="text-base">📎</span>
+                              <span className="text-xs font-semibold truncate">
+                                {selectedTimelineItem.attachment.name}
+                              </span>
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleDownloadTimelineAttachment(selectedTimelineItem.attachment)
+                              }
+                              className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all shrink-0 ${
+                                isNightMode
+                                  ? 'bg-[#F4DA6B] hover:bg-[#FCE686] text-[#0D2852]'
+                                  : 'bg-[#111111] hover:bg-[#2C2C2C] text-white'
+                              }`}
+                            >
+                              ↓ 자료 다운로드
+                            </button>
                           </div>
-                        );
-                      })()}
-                    </>
+
+                          {selectedTimelineItem.attachment.type?.startsWith('image/') && (
+                            <img
+                              src={selectedTimelineItem.attachment.dataUrl}
+                              alt={selectedTimelineItem.attachment.name}
+                              className="max-h-72 w-auto rounded-xl object-contain border border-black/10"
+                            />
+                          )}
+                        </div>
+                      )}
+                    </div>
                   )}
                 </div>
               </div>
@@ -4477,8 +3901,8 @@
           <div
             className={`fixed inset-0 z-50 transition-all duration-400 ${
               isSecretDrawerOpen
-                ? 'bg-black/35 opacity-100 pointer-events-auto'
-                : 'bg-black/0 opacity-0 pointer-events-none'
+                ? 'bg-black/35 backdrop-blur-xs opacity-100 pointer-events-auto'
+                : 'bg-black/0 backdrop-blur-none opacity-0 pointer-events-none'
             }`}
             onClick={() => setIsSecretDrawerOpen(false)}
           >
@@ -4494,8 +3918,9 @@
                     <span className="text-[10px] font-mono text-[#888888] tracking-widest">
                       SYSTEM · EMPTY NODE
                     </span>
-                    <h3 className="text-base font-bold text-[#111111] mt-0.5">
-                      {isSecretUnlocked ? '🔒 나만의 비밀 목표' : '빈 페이지 (404)'}
+                    <h3 className="text-base font-bold text-[#111111] flex items-center gap-1.5 mt-0.5">
+                      <span>🔒</span>
+                      <span>{isSecretUnlocked ? '나만의 비밀 목표' : '빈 페이지 (404)'}</span>
                     </h3>
                   </div>
                   <div className="flex items-center gap-1.5">
@@ -4511,7 +3936,7 @@
                     <button
                       type="button"
                       onClick={() => setIsSecretDrawerOpen(false)}
-                      className="w-8 h-8 rounded-full bg-[#EFECE6] flex items-center justify-center text-[#111111] text-xs"
+                      className="w-8 h-8 rounded-full bg-[#EFECE6] flex items-center justify-center text-[#111111]"
                     >
                       ✕
                     </button>
@@ -4531,16 +3956,19 @@
                       ← 원래 화면으로 돌아가기
                     </button>
                     <div className="pt-4 border-t border-black/5 space-y-2.5">
-                      <input
-                        type="text"
-                        value={secretPasswordInput}
-                        onChange={(e) => {
-                          setSecretPasswordError('');
-                          setSecretPasswordInput(e.target.value);
-                        }}
-                        placeholder="관리자 확인 코드"
-                        className="w-full bg-white border border-black/15 rounded-full px-4 py-2 text-xs text-[#111111] placeholder-[#9AA8B5] focus:outline-none focus:border-[#111111]"
-                      />
+                      <div className="relative flex items-center">
+                        <span className="text-xs text-[#7A8894] absolute left-3.5">🔑</span>
+                        <input
+                          type="text"
+                          value={secretPasswordInput}
+                          onChange={(e) => {
+                            setSecretPasswordError('');
+                            setSecretPasswordInput(e.target.value);
+                          }}
+                          placeholder="관리자 확인 코드"
+                          className="w-full bg-white border border-black/15 rounded-full pl-10 pr-4 py-2 text-xs text-[#111111] placeholder-[#9AA8B5] focus:outline-none focus:border-[#111111]"
+                        />
+                      </div>
                       {secretPasswordError && (
                         <p className="text-[11px] font-medium text-[#C85334] px-2">
                           {secretPasswordError}
@@ -4614,7 +4042,9 @@
                                   onClick={() => handleToggleSecretGoal(goal.id)}
                                   className="flex items-center gap-2 text-left flex-1 min-w-0"
                                 >
-                                  <span>{goal.done ? '☑' : '☐'}</span>
+                                  <span className="text-sm text-[#111111] shrink-0">
+                                    {goal.done ? '●' : '○'}
+                                  </span>
                                   <span
                                     className={`text-xs leading-snug break-keep ${
                                       goal.done
@@ -4633,16 +4063,16 @@
                                       setEditingSecretGoalId(goal.id);
                                       setEditingSecretGoalText(goal.text);
                                     }}
-                                    className="p-1 text-[#9AA8B5] hover:text-[#111111] text-xs"
+                                    className="px-1 text-[#9AA8B5] hover:text-[#111111] text-xs"
                                   >
                                     ✎
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => handleDeleteSecretGoal(goal.id)}
-                                    className="p-1 text-[#9AA8B5] hover:text-[#D9383A] text-xs"
+                                    className="px-1 text-[#9AA8B5] hover:text-[#D9383A] text-xs"
                                   >
-                                    🗑
+                                    ✕
                                   </button>
                                 </div>
                               </>
