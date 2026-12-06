@@ -755,6 +755,58 @@
     const LOCAL_STORAGE_KEY = 'quokka_quest_local_archive_v1';
     const LEGACY_STORAGE_KEY = 'cozy_cat_editorial_planner_v2';
 
+    // Supabase 클라우드 실시간 동기화 설정
+    const SUPABASE_REST_URL = 'https://vmhuxamfxqktsdagfmjq.supabase.co/rest/v1';
+    const SUPABASE_API_KEY = 'sb_publishable_QYoG7eOHUhvyBwwnJSZGdQ_a6Uop1V0';
+    const SUPABASE_TABLE = 'quokka_archive_sync';
+    const SUPABASE_DOC_ID = 'main_quokka_vault';
+
+    async function fetchCloudArchiveState() {
+      try {
+        const res = await fetch(
+          `${SUPABASE_REST_URL}/${SUPABASE_TABLE}?id=eq.${SUPABASE_DOC_ID}&select=payload,updated_at`,
+          {
+            method: 'GET',
+            headers: {
+              apikey: SUPABASE_API_KEY,
+              Authorization: `Bearer ${SUPABASE_API_KEY}`,
+              Accept: 'application/json'
+            }
+          }
+        );
+        if (!res.ok) return { ok: false, status: res.status };
+        const rows = await res.json();
+        if (Array.isArray(rows) && rows.length > 0 && rows[0].payload) {
+          return { ok: true, payload: rows[0].payload, updatedAt: rows[0].updated_at };
+        }
+        return { ok: true, payload: null };
+      } catch (err) {
+        return { ok: false, error: err };
+      }
+    }
+
+    async function pushCloudArchiveState(payloadObj) {
+      try {
+        const res = await fetch(`${SUPABASE_REST_URL}/${SUPABASE_TABLE}?on_conflict=id`, {
+          method: 'POST',
+          headers: {
+            apikey: SUPABASE_API_KEY,
+            Authorization: `Bearer ${SUPABASE_API_KEY}`,
+            'Content-Type': 'application/json',
+            Prefer: 'resolution=merge-duplicates,return=minimal'
+          },
+          body: JSON.stringify({
+            id: SUPABASE_DOC_ID,
+            payload: payloadObj,
+            updated_at: new Date().toISOString()
+          })
+        });
+        return { ok: res.ok, status: res.status };
+      } catch (err) {
+        return { ok: false, error: err };
+      }
+    }
+
     // Web Crypto API 기반 비밀 보관함 SHA-256 검증 + AES-GCM 양방향 암호화 유틸리티
     const SECRET_VAULT_SALT = 'quokka-secret-vault-salt-v1';
     // 브라우저 환경(HTTPS / file://) 무관하게 동작하는 결정적 해시 + Web Crypto AES-GCM 암호화
@@ -1041,6 +1093,11 @@
           : DEFAULT_TIMELINE_ITEMS
       );
 
+      // Supabase 클라우드 동기화 상태 ('connecting' | 'synced' | 'offline' | 'setup_needed')
+      const [cloudSyncStatus, setCloudSyncStatus] = useState('connecting');
+      const [isCloudHydrated, setIsCloudHydrated] = useState(false);
+      const isApplyingRemoteRef = useRef(false);
+
       // Workspace 우측 드래그 비밀 목표 서랍 상태 (useEffect 참조보다 먼저 선언)
       const [workspacePullX, setWorkspacePullX] = useState(0);
       const [isDraggingWorkspace, setIsDraggingWorkspace] = useState(false);
@@ -1086,26 +1143,78 @@
         };
       }, [isSecretUnlocked, activeVaultKeyPass, secretGoals, secretMemos]);
 
-      // 브라우저 localStorage 자동 영구 저장 (비밀 데이터는 암호문만 저장)
+      // 앱 시작 시 Supabase 클라우드에서 최신 데이터 불러오기
       useEffect(() => {
+        let mounted = true;
+        (async () => {
+          const result = await fetchCloudArchiveState();
+          if (!mounted) return;
+
+          if (result.ok) {
+            if (result.payload && typeof result.payload === 'object') {
+              isApplyingRemoteRef.current = true;
+              const p = result.payload;
+              if (Array.isArray(p.folders) && p.folders.length > 0) setFolders(p.folders);
+              if (Array.isArray(p.quests)) setQuests(p.quests);
+              if (p.dayNotes && typeof p.dayNotes === 'object') setDayNotes(p.dayNotes);
+              if (p.dailyDiaries && typeof p.dailyDiaries === 'object') setDailyDiaries(p.dailyDiaries);
+              if (Array.isArray(p.heroNotes)) setHeroNotes(p.heroNotes);
+              if (Array.isArray(p.quokkaQnaList)) setQuokkaQnaList(p.quokkaQnaList);
+              if (p.encryptedSecretVault) setEncryptedVaultBlob(p.encryptedSecretVault);
+              if (Array.isArray(p.timelineItems)) setTimelineItems(p.timelineItems);
+              setTimeout(() => {
+                isApplyingRemoteRef.current = false;
+              }, 100);
+            }
+            setCloudSyncStatus('synced');
+          } else if (result.status === 404) {
+            setCloudSyncStatus('setup_needed');
+          } else {
+            setCloudSyncStatus('offline');
+          }
+          setIsCloudHydrated(true);
+        })();
+        return () => {
+          mounted = false;
+        };
+      }, []);
+
+      // 브라우저 localStorage + Supabase 클라우드 자동 영구 저장 (비밀 데이터는 암호문만 저장)
+      useEffect(() => {
+        const snapshotPayload = {
+          folders,
+          quests,
+          dayNotes,
+          dailyDiaries,
+          heroNotes,
+          quokkaQnaList,
+          encryptedSecretVault: encryptedVaultBlob,
+          timelineItems
+        };
+
         try {
-          window.localStorage.setItem(
-            LOCAL_STORAGE_KEY,
-            JSON.stringify({
-              folders,
-              quests,
-              dayNotes,
-              dailyDiaries,
-              heroNotes,
-              quokkaQnaList,
-              encryptedSecretVault: encryptedVaultBlob,
-              timelineItems
-            })
-          );
+          window.localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(snapshotPayload));
         } catch (err) {
           console.error('로컬 저장 오류:', err);
         }
+
+        if (!isCloudHydrated || isApplyingRemoteRef.current) return;
+
+        const syncTimer = setTimeout(async () => {
+          setCloudSyncStatus('connecting');
+          const res = await pushCloudArchiveState(snapshotPayload);
+          if (res.ok) {
+            setCloudSyncStatus('synced');
+          } else if (res.status === 404) {
+            setCloudSyncStatus('setup_needed');
+          } else {
+            setCloudSyncStatus('offline');
+          }
+        }, 700);
+
+        return () => clearTimeout(syncTimer);
       }, [
+        isCloudHydrated,
         folders,
         quests,
         dayNotes,
@@ -2116,6 +2225,38 @@
                 </div>
 
                 <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBackupNotice('');
+                      setIsResetModalOpen(true);
+                    }}
+                    title="Supabase 클라우드 실시간 동기화 상태 (클릭 시 설정 및 백업 확인)"
+                    className={`px-2.5 py-1 rounded-full border text-[10px] font-medium transition-all flex items-center gap-1.5 ${
+                      isNightMode
+                        ? 'border-[#F4DA6B]/30 bg-[#153970]/80 text-[#F9F3DF]/90 hover:border-[#F4DA6B]'
+                        : 'border-[#111111]/20 bg-white/70 text-[#111111]/85 hover:bg-white'
+                    }`}
+                  >
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        cloudSyncStatus === 'synced'
+                          ? 'bg-emerald-500'
+                          : cloudSyncStatus === 'connecting'
+                          ? 'bg-amber-400 animate-pulse'
+                          : 'bg-rose-500'
+                      }`}
+                    />
+                    <span className="hidden sm:inline">
+                      {cloudSyncStatus === 'synced'
+                        ? 'Cloud Synced'
+                        : cloudSyncStatus === 'connecting'
+                        ? 'Syncing...'
+                        : cloudSyncStatus === 'setup_needed'
+                        ? 'DB Table Setup'
+                        : 'Local Mode'}
+                    </span>
+                  </button>
                   <button
                     type="button"
                     onClick={() =>
@@ -3742,13 +3883,57 @@
               onClick={() => setIsResetModalOpen(false)}
             >
               <div
-                className="bg-[#FAFAFA] border border-black/10 rounded-[28px] max-w-sm w-full p-6 shadow-2xl space-y-4 text-[#111111]"
+                className="bg-[#FAFAFA] border border-black/10 rounded-[28px] max-w-md w-full p-6 shadow-2xl space-y-4 text-[#111111] max-h-[90vh] overflow-y-auto"
                 onClick={(e) => e.stopPropagation()}
               >
-                <h3 className="text-base font-bold text-[#111111]">데이터 백업 및 초기화</h3>
+                <h3 className="text-base font-bold text-[#111111]">클라우드 동기화 · 백업 및 초기화</h3>
                 <p className="text-xs text-[#666666] leading-relaxed">
-                  모든 기록은 현재 브라우저에 자동 저장됩니다. 다른 기기로 옮기거나 보관하려면 파일로 백업하세요.
+                  모든 기록은 현재 브라우저와 연결된 Supabase 클라우드에 자동 저장됩니다.
                 </p>
+
+                <div className="bg-white border border-black/10 rounded-2xl p-3.5 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold text-[#111111] flex items-center gap-1.5">
+                      <span
+                        className={`w-2 h-2 rounded-full ${
+                          cloudSyncStatus === 'synced'
+                            ? 'bg-emerald-500'
+                            : cloudSyncStatus === 'connecting'
+                            ? 'bg-amber-400'
+                            : 'bg-rose-500'
+                        }`}
+                      />
+                      <span>Supabase 연결 상태</span>
+                    </span>
+                    <span className="text-[11px] font-semibold text-[#28507A]">
+                      {cloudSyncStatus === 'synced'
+                        ? '✓ 실시간 동기화 완료'
+                        : cloudSyncStatus === 'connecting'
+                        ? '동기화 확인 중...'
+                        : cloudSyncStatus === 'setup_needed'
+                        ? '테이블 생성 필요'
+                        : '오프라인 (로컬 저장 중)'}
+                    </span>
+                  </div>
+
+                  {cloudSyncStatus === 'setup_needed' && (
+                    <div className="text-[11px] text-[#555555] space-y-1.5 pt-1 border-t border-black/5">
+                      <p className="leading-snug text-[#9E2A1C] font-medium">
+                        Supabase SQL Editor에서 아래 쿼리를 한 번 실행하면 모든 기기에서 동기화됩니다:
+                      </p>
+                      <pre className="bg-[#F4F2ED] p-2.5 rounded-xl text-[10px] font-mono overflow-x-auto text-[#111111] select-all">
+{`create table if not exists public.quokka_archive_sync (
+  id text primary key,
+  payload jsonb not null,
+  updated_at timestamptz default now()
+);
+alter table public.quokka_archive_sync enable row level security;
+create policy "allow_anon_all" on public.quokka_archive_sync
+  for all using (true) with check (true);`}
+                      </pre>
+                    </div>
+                  )}
+                </div>
 
                 <div className="space-y-2 pb-3 border-b border-black/8">
                   <button
