@@ -753,12 +753,18 @@
     }
 
     const LOCAL_STORAGE_KEY = 'quokka_quest_local_archive_v1';
+    const LEGACY_STORAGE_KEY = 'cozy_cat_editorial_planner_v2';
 
     function loadLocalArchiveState() {
       try {
         const raw = window.localStorage.getItem(LOCAL_STORAGE_KEY);
-        if (!raw) return null;
-        return JSON.parse(raw);
+        if (raw) return JSON.parse(raw);
+
+        // 혹시 이전 버전 키에 데이터가 남아있다면 자동으로 복구
+        const legacyRaw = window.localStorage.getItem(LEGACY_STORAGE_KEY);
+        if (legacyRaw) return JSON.parse(legacyRaw);
+
+        return null;
       } catch (e) {
         return null;
       }
