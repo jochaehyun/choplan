@@ -154,6 +154,7 @@
     }
     .archive-backdrop {
       --archive-sky: #B9D1DF;
+      --phone-day-surface: #d0e1ea;
       --scene-top: #d9edf6;
       --scene-base: #fff6df;
       --hill-near: #c6dbbf;
@@ -231,7 +232,8 @@
         radial-gradient(circle 12px at 66% 44%, #f8dc86 94%, transparent);
     }
     .phone-planner {
-      --surface: #fffcf5;
+      --surface: var(--phone-day-surface);
+      --nav-surface: #c6dbe6;
       --ink: #233d4b;
       --muted: #455c69;
       --line: #bccbd2;
@@ -250,6 +252,7 @@
     }
     .night-theme .phone-planner {
       --surface: #18375a;
+      --nav-surface: var(--surface);
       --ink: #f6f2df;
       --muted: #b8c8ce;
       --line: #3a5668;
@@ -344,7 +347,7 @@
       min-height: 49px; border-block: 1px solid var(--line);
     }
     .phone-theme-setting select { min-height: 44px; color: var(--accent); background: var(--surface); }
-    .phone-nav { position: fixed; z-index: 20; bottom: 0; left: 0; right: 0; padding: 5px 12px calc(5px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--surface); display: flex; justify-content: center; }
+    .phone-nav { position: fixed; z-index: 20; bottom: 0; left: 0; right: 0; padding: 5px 12px calc(5px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--nav-surface); display: flex; justify-content: center; }
     .phone-nav button { width: min(32%, 172px); min-height: 54px; font-size: 13px; font-weight: 600; color: var(--muted); display: grid; align-content: center; justify-items: center; gap: 3px; }
     .phone-nav button[aria-current=page] { background: var(--sky); border-radius: 15px; color: var(--ink); }
     .phone-nav-icon { width: 17px; height: 16px; border: 1.6px solid currentColor; border-radius: 4px; position: relative; }
@@ -354,6 +357,76 @@
     @media (max-width: 767px) {
       .phone-picker .grid-cols-7 button { min-height: 44px; }
       .phone-picker { max-height: 90dvh; overflow-y: auto; }
+    }
+    @media (max-width: 767px) {
+      html:not(.night-theme) .date-detail > div { background-color: #dfebf1; }
+      html:not(.night-theme) .date-detail :is(.date-entry, textarea, input[type=text]) {
+        background-color: var(--phone-day-surface); border-color: #b4cbd7;
+      }
+    }
+    .folder-strip { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .edge-scroll {
+      --start-color: #000; --end-color: #000; --fade-axis: to bottom;
+      --edge-mask: linear-gradient(var(--fade-axis), var(--start-color), #000 18px, #000 calc(100% - 18px), var(--end-color));
+      -webkit-mask-image: var(--edge-mask); mask-image: var(--edge-mask);
+    }
+    .edge-scroll[data-start="true"] { --start-color: transparent; }
+    .edge-scroll[data-end="true"] { --end-color: transparent; }
+    .folder-scroll {
+      --fade-axis: to right; flex: 1; min-width: 0; overflow-x: auto; overflow-y: hidden;
+      scrollbar-width: none; overscroll-behavior-x: contain; scroll-padding-inline: 18px;
+    }
+    .folder-scroll::-webkit-scrollbar { display: none; height: 0; }
+    .folder-scroll > div { display: flex; align-items: center; gap: 6px; width: max-content; padding: 3px 2px; }
+    .board-list { max-height: 420px; overflow-y: auto; padding: 3px 5px 3px 2px; }
+    .board-list > div > * + * { margin-top: 10px; }
+    .board-window { min-width: 0; overflow: clip; }
+    .phone-disclosure {
+      width: 100%; display: flex; align-items: center; gap: 8px;
+      text-align: left; min-height: 44px; color: var(--ink);
+    }
+    .phone-disclosure::after {
+      content: ''; width: 9px; height: 9px; margin-left: auto; margin-right: 6px;
+      border-right: 2px solid; border-bottom: 2px solid; transform: rotate(45deg);
+      transition: transform .28s ease;
+    }
+    .phone-disclosure[aria-expanded=true]::after { transform: rotate(225deg); }
+    .phone-fold { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .38s ease, opacity .28s ease; }
+    .phone-fold[data-open=true] { grid-template-rows: 1fr; opacity: 1; }
+    .phone-fold > div { min-height: 0; overflow: hidden; }
+    .phone-quest { scroll-margin-block: 16px 88px; }
+    .compact-editor > summary {
+      cursor: pointer; list-style: none; display: inline-flex; align-items: center; padding: 8px 16px;
+      border: 1px solid #819eac85; border-radius: 999px; background: #d6e5ed;
+      color: #273e4a; font-size: 13px; font-weight: 650; transform-origin: left center;
+      transition: background-color .2s, transform .2s;
+    }
+    .compact-editor > summary::-webkit-details-marker { display: none; }
+    .night-theme .board-editor > summary { background: #214373; color: #f9f3df; }
+    .compact-editor[open] > form { margin-top: 8px; }
+    @media (hover:hover) {
+      .compact-editor > summary:hover, .phone-compose-toggle:hover { background-color: #bdd6e4; color: #203a48; transform: scale(1.04); }
+      .night-theme .board-editor > summary:hover, .night-theme .phone-compose-toggle:hover { background-color: #f4da6b; color: #0d2852; }
+    }
+    .phone-compose-toggle { transition: background-color .2s, transform .2s; }
+    @keyframes archive-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+    @keyframes archive-fade { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes archive-slide { from { opacity: .15; transform: translateX(var(--slide-from, 24px)); } to { opacity: 1; transform: none; } }
+    @keyframes gate-away { from { opacity: 1; } to { opacity: 0; } }
+    .archive-modal { animation: archive-fade .2s ease-out; }
+    .archive-modal > div, .panel-enter, .compact-editor[open] > form, .phone-compose { animation: archive-rise .34s cubic-bezier(.22,.75,.24,1); }
+    .board-page, .quiz-page { animation: archive-slide .3s cubic-bezier(.22,.75,.24,1); }
+    .quiz-frame { width: 100%; padding: 6px; overflow: hidden; }
+    .quiz-frame.is-moving { -webkit-mask-image: linear-gradient(90deg, transparent, black 10px, black calc(100% - 10px), transparent); mask-image: linear-gradient(90deg, transparent, black 10px, black calc(100% - 10px), transparent); }
+    .gate-success { padding: 12px 24px; border-radius: 22px; background: var(--gate-card, #e2edf2); font-weight: 750; }
+    .night-theme .gate-success { --gate-card: #214373; }
+    .gate-leaving { animation: gate-away .25s ease-in .53s both; }
+    .home-enter { animation: archive-fade .3s ease-out; }
+    @media (prefers-reduced-motion: reduce) {
+      .archive-modal, .archive-modal > div, .panel-enter, .compact-editor[open] > form, .phone-compose,
+      .board-page, .quiz-page, .gate-leaving, .home-enter { animation: none; }
+      .phone-fold, .phone-disclosure::after, .compact-editor > summary, .phone-compose-toggle { transition: none; }
+      .compact-editor > summary:hover, .phone-compose-toggle:hover { transform: none; }
     }
   </style>
 </head>
@@ -439,6 +512,13 @@
       const [selectedOptions, setSelectedOptions] = useState([0, 0, 0, 0]);
       const [errorMsg, setErrorMsg] = useState('');
       const [shake, setShake] = useState(false);
+      const [succeeded, setSucceeded] = useState(false);
+      const questionDirection = useRef(1);
+      useEffect(() => {
+        if (!succeeded) return;
+        const timer = setTimeout(() => onUnlock(true), reducedMotion() ? 350 : 800);
+        return () => clearTimeout(timer);
+      }, [succeeded, onUnlock]);
 
       const triggerError = (msg) => {
         setErrorMsg(msg);
@@ -450,6 +530,7 @@
         e.preventDefault();
         if (passwordInput.trim() === '007') {
           setErrorMsg('');
+          questionDirection.current = 1;
           setStep(1);
         } else {
           triggerError('비밀번호가 일치하지 않아요. 다시 확인해주세요.');
@@ -466,6 +547,7 @@
       };
 
       const handleNextQuestion = () => {
+        questionDirection.current = 1;
         if (step < 4) {
           setErrorMsg('');
           setStep(step + 1);
@@ -473,7 +555,7 @@
           const isMatch = REQUIRED_ANSWERS.every((ans, idx) => selectedOptions[idx] === ans);
           if (isMatch) {
             setErrorMsg('');
-            onUnlock();
+            setSucceeded(true);
           } else {
             triggerError('암호 패턴이 맞지 않아요! 처음 문제부터 다시 풀어볼까요?');
             setSelectedOptions([0, 0, 0, 0]);
@@ -504,7 +586,7 @@
             </div>
           )}
 
-          <div className={`relative z-10 w-full max-w-md flex flex-col items-center text-center space-y-5 transition-transform ${shake ? 'animate-bounce' : ''}`}>
+          <div className={`${succeeded ? 'gate-leaving' : ''} relative z-10 w-full max-w-md flex flex-col items-center text-center space-y-5 transition-transform ${shake ? 'animate-bounce' : ''}`}>
             <div
               className={`text-[11px] font-semibold tracking-[0.24em] uppercase ${
                 isNightMode ? 'text-[#F4DA6B]/90' : 'text-[#111111]/80'
@@ -514,8 +596,10 @@
             </div>
             <RedBoxQuokkaIllustration />
 
-            {step === 0 && (
-              <form onSubmit={handlePasswordSubmit} className="w-full space-y-4">
+            <div className={'quiz-frame' + (step > 0 && !succeeded ? ' is-moving' : '')}>
+            {succeeded && <div role="status" className="gate-success panel-enter">성공!</div>}
+            {step === 0 && !succeeded && (
+              <form onSubmit={handlePasswordSubmit} className="panel-enter w-full space-y-4">
                 <div className="space-y-1">
                   <h1
                     className={`text-2xl sm:text-3xl font-bold tracking-tight ${
@@ -570,8 +654,8 @@
               </form>
             )}
 
-            {step >= 1 && currentQuestion && (
-              <div className="w-full space-y-4">
+            {step >= 1 && currentQuestion && !succeeded && (
+              <div key={step} className="quiz-page w-full space-y-4" style={{ '--slide-from': (questionDirection.current * 30) + 'px' }}>
                 <div className="flex items-center justify-center gap-2">
                   {[1, 2, 3, 4].map((num) => (
                     <span
@@ -664,6 +748,7 @@
                       type="button"
                       onClick={() => {
                         setErrorMsg('');
+                        questionDirection.current = -1;
                         setStep(step - 1);
                       }}
                       className={`px-3.5 py-1.5 rounded-full text-[11px] font-medium ${
@@ -692,6 +777,7 @@
               </div>
             )}
 
+            </div>
             {errorMsg && (
               <p
                 className={`text-xs font-medium px-4 py-1.5 rounded-full ${
@@ -1452,6 +1538,55 @@
       );
     }
 
+    function reducedMotion() {
+      return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    }
+
+    function EdgeScroll({ horizontal = false, selected, children }) {
+      const viewport = useRef(null);
+      React.useLayoutEffect(() => {
+        const el = viewport.current;
+        function measure() {
+          const position = horizontal ? el.scrollLeft : el.scrollTop;
+          const limit = horizontal ? el.scrollWidth - el.clientWidth : el.scrollHeight - el.clientHeight;
+          el.dataset.start = position > 1;
+          el.dataset.end = position < limit - 1;
+        }
+        function wheel(event) {
+          if (event.ctrlKey || event.shiftKey || event.deltaX || !event.deltaY) return;
+          const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? el.clientWidth : 1;
+          const previous = el.scrollLeft;
+          el.scrollLeft += event.deltaY * unit;
+          if (previous !== el.scrollLeft) event.preventDefault();
+        }
+        const observer = new ResizeObserver(measure);
+        observer.observe(el);
+        observer.observe(el.firstElementChild);
+        el.addEventListener('scroll', measure, { passive: true });
+        if (horizontal) el.addEventListener('wheel', wheel, { passive: false });
+        measure();
+        return () => {
+          observer.disconnect();
+          el.removeEventListener('scroll', measure);
+          el.removeEventListener('wheel', wheel);
+        };
+      }, [horizontal]);
+      React.useLayoutEffect(() => {
+        if (!horizontal) return;
+        const el = viewport.current;
+        const current = el.querySelector('[aria-pressed="true"]');
+        if (!current) return;
+        const item = current.getBoundingClientRect();
+        const area = el.getBoundingClientRect();
+        const delta = item.left < area.left + 18 ? item.left - area.left - 18
+          : Math.max(0, item.right - area.right + 18);
+        if (delta) el.scrollBy({ left: delta, behavior: reducedMotion() ? 'auto' : 'smooth' });
+      }, [horizontal, selected]);
+      return <div ref={viewport} className={'edge-scroll ' + (horizontal ? 'folder-scroll' : 'board-list')}>
+        <div>{children}</div>
+      </div>;
+    }
+
     function daysForMonth(year, month) {
       const first = new Date(year, month, 1).getDay();
       const last = new Date(year, month + 1, 0).getDate();
@@ -1513,7 +1648,7 @@
       return (
         <ul className="phone-list">
           {items.map(q => (
-            <li key={q.id} className="phone-quest">
+            <li key={q.id} id={'quest-item-' + q.id} className="phone-quest">
               <button type="button" className="phone-check" aria-pressed={q.completed}
                 aria-label={q.title + (q.completed ? ' 완료 취소' : ' 완료')} onClick={() => onToggle(q.id)}>
                 <span aria-hidden="true">{q.completed ? '✓' : ''}</span>
@@ -1539,6 +1674,7 @@
       const [tab, setTab] = useState('today');
       const [selectedDay, setSelectedDay] = useState(todayKey);
       const [adding, setAdding] = useState(false);
+      const [unassignedOpen, setUnassignedOpen] = useState(false);
       const [title, setTitle] = useState('');
       const [folderId, setFolderId] = useState('');
       const day = tab === 'calendar' ? selectedDay : todayKey;
@@ -1626,7 +1762,7 @@
               <section className="phone-section">
                 <div className="phone-section-head">
                   <h2>{tab === 'today' ? '오늘 할 일' : monthNumber + '월 ' + dayNumber + '일 할 일'}</h2>
-                  <button type="button" className="phone-primary" aria-expanded={adding}
+                  <button type="button" className="phone-primary phone-compose-toggle" aria-expanded={adding}
                     onClick={() => setAdding(v => !v)}>{adding ? '닫기' : '+ 할 일'}</button>
                 </div>
                 {adding && <form className="phone-compose" onSubmit={submitQuest}>
@@ -1643,9 +1779,16 @@
                   ? <MobileQuestList items={agenda} {...listProps} />
                   : <p className="phone-empty">+ 할 일을 눌러 첫 퀘스트를 적어보세요.</p>}
               </section>
-              {tab === 'today' && unassigned.length > 0 && <section className="phone-section">
-                <h2>날짜 미정 <small>{unassigned.length}</small></h2>
-                <MobileQuestList items={unassigned} {...listProps} />
+              {tab === 'today' && <section className="phone-section">
+                <h2><button type="button" className="phone-disclosure" aria-expanded={unassignedOpen}
+                  aria-controls="undated-quests" onClick={() => setUnassignedOpen(open => !open)}>
+                  날짜 미정 <small>{unassigned.length}</small>
+                </button></h2>
+                <div id="undated-quests" className="phone-fold" data-open={unassignedOpen}
+                  inert={unassignedOpen ? undefined : ''} aria-hidden={!unassignedOpen}>
+                  <div>{unassigned.length ? <MobileQuestList items={unassigned} {...listProps} />
+                    : <p className="phone-empty">날짜가 정해지지 않은 할 일이 없어요.</p>}</div>
+                </div>
               </section>}
               <section className="phone-section">
                 <div className="phone-section-head">
@@ -1829,6 +1972,38 @@
 
       const [selectedFolderId, setSelectedFolderId] = useState('ALL');
       const [hideAssigned, setHideAssigned] = useState(false);
+      const boardWindow = useRef(null);
+      const folderExit = useRef(null);
+      const folderDirection = useRef(1);
+      useEffect(() => () => folderExit.current?.cancel(), [selectedFolderId, phoneWidth, fullPlanner, isUnlocked]);
+
+      function switchFolder(id) {
+        folderExit.current?.cancel();
+        if (id === selectedFolderId) return;
+        const ids = ['ALL', ...folders.map(folder => folder.id), 'COMPLETED'];
+        const direction = ids.indexOf(id) < ids.indexOf(selectedFolderId) ? -1 : 1;
+        folderDirection.current = direction;
+        const panel = boardWindow.current;
+        if (!panel || reducedMotion()) { setSelectedFolderId(id); return; }
+        const exit = panel.animate([{ opacity: 1, transform: 'none' },
+          { opacity: 0, transform: 'translateX(' + (-direction * 22) + 'px)' }], { duration: 115, easing: 'ease-in' });
+        folderExit.current = exit;
+        exit.onfinish = () => {
+          folderExit.current = null;
+          setSelectedFolderId(id);
+        };
+      }
+
+      const [addedItem, setAddedItem] = useState(null);
+      React.useLayoutEffect(() => {
+        if (!addedItem) return;
+        const item = document.getElementById(addedItem);
+        if (!item) return;
+        const quiet = reducedMotion();
+        item.scrollIntoView({ behavior: quiet ? 'auto' : 'smooth', block: 'nearest' });
+        if (!quiet) item.animate([{ opacity: .35, transform: 'translateY(8px)' },
+          { opacity: 1, transform: 'none' }], { duration: 340, easing: 'ease-out' });
+      }, [addedItem]);
       const [draggedQuestId, setDraggedQuestId] = useState(null);
       const [dragOverDateKey, setDragOverDateKey] = useState(null);
       const [highlightedQuestId, setHighlightedQuestId] = useState(null);
@@ -2169,15 +2344,9 @@
       const handleAddSecretGoal = (e) => {
         e.preventDefault();
         if (!newSecretGoalText.trim()) return;
-        setSecretGoals((prev) => [
-          {
-            id: `sec-${Date.now()}`,
-            text: newSecretGoalText.trim(),
-            note: newSecretGoalNote.trim(),
-            done: false
-          },
-          ...prev
-        ]);
+        const goal = { id: `sec-${Date.now()}`, text: newSecretGoalText.trim(), note: newSecretGoalNote.trim(), done: false };
+        setSecretGoals(prev => [...prev, goal]);
+        setAddedItem('vault-item-' + goal.id);
         setNewSecretGoalText('');
         setNewSecretGoalNote('');
       };
@@ -2221,7 +2390,8 @@
           title: newSecretMemoTitle.trim() || '제목 없는 비밀 메모',
           body: newSecretMemoBody.trim()
         };
-        setSecretMemos((prev) => [created, ...prev]);
+        setSecretMemos((prev) => [...prev, created]);
+        setAddedItem('vault-item-' + created.id);
         setNewSecretMemoTitle('');
         setNewSecretMemoBody('');
         setExpandedSecretMemoId(created.id);
@@ -2254,6 +2424,7 @@
       const addQuest = (title, quota, folderId, assignedDate) => {
         const created = { id: `q-${Date.now()}`, folderId, title, quota, completed: false, assignedDate };
         setQuests((prev) => [created, ...prev]);
+        setAddedItem('quest-item-' + created.id);
       };
 
       const handleAddQuest = (e) => {
@@ -2266,6 +2437,7 @@
         addQuest(quickQuestTitle.trim(), quickQuestQuota.trim(), targetFolderId, null);
         setQuickQuestTitle('');
         setQuickQuestQuota('');
+        e.currentTarget.closest('details').open = false;
       };
 
       const handleToggleQuestComplete = (questId) => {
@@ -2535,15 +2707,9 @@
           selectedFolderId !== 'ALL' && selectedFolderId !== 'COMPLETED'
             ? selectedFolderId
             : folders[0]?.id || 'folder-daily';
-        const created = {
-          id: `q-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          folderId: targetFolderId,
-          title: rec.title,
-          quota: rec.quota,
-          completed: false,
-          assignedDate: todayKey
-        };
-        setQuests((prev) => [created, ...prev]);
+        if (selectedFolderId === 'COMPLETED') setSelectedFolderId('ALL');
+        setHideAssigned(false);
+        addQuest(rec.title, rec.quota, targetFolderId, todayKey);
         setAddedRecTitles((prev) => [...prev, rec.title]);
       };
 
@@ -2686,6 +2852,8 @@
           [activeDateModalKey]: [...(prev[activeDateModalKey] || []), item]
         }));
         setNewNoteText('');
+        e.currentTarget.closest('details').open = false;
+        setAddedItem('day-note-' + item.id);
       };
 
       const handleToggleDayNote = (dateKey, noteId) => {
@@ -2733,7 +2901,7 @@
       };
 
       if (!isUnlocked) {
-        return <QuokkaSecurityGate onUnlock={() => setIsUnlocked(true)} isNightMode={isNightMode} />;
+        return <QuokkaSecurityGate onUnlock={setIsUnlocked} isNightMode={isNightMode} />;
       }
 
       function openAccount() {
@@ -2747,7 +2915,7 @@
         onClick={showAccount ? openAccount : () => store.sync()} />;
       return (
         <div
-          className={`archive-backdrop min-h-screen w-full font-sans antialiased flex flex-col transition-colors duration-700 ${
+          className={`home-enter archive-backdrop min-h-screen w-full font-sans antialiased flex flex-col transition-colors duration-700 ${
             isNightMode
               ? 'text-[#F9F3DF] selection:bg-[#F4DA6B] selection:text-[#0D2852]'
               : 'text-[#111111] selection:bg-[#111111] selection:text-white'
@@ -2918,7 +3086,7 @@
                     }`}
                   >
                     <div className="overflow-hidden">
-                      <div className="bg-white/95 rounded-[24px] p-4 shadow-[0_8px_24px_rgba(25,45,60,0.07)] border border-white/80 max-w-lg text-[#111111]">
+                      <div key={activeHeroTab} className="panel-enter bg-white/95 rounded-[24px] p-4 shadow-[0_8px_24px_rgba(25,45,60,0.07)] border border-white/80 max-w-lg text-[#111111]">
                         {/* 1) NOTE 패널 */}
                         {activeHeroTab === 'note' && (
                           <div className="space-y-3">
@@ -3335,7 +3503,7 @@
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 flex-1 items-start">
               {/* LEFT COLUMN: 폴더 & 할 일 목록 */}
-              <section className="lg:col-span-5 flex flex-col space-y-5">
+              <section className="lg:col-span-5 min-w-0 flex flex-col space-y-5">
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <span
@@ -3366,9 +3534,9 @@
                   </button>
                 </div>
 
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                <div className="folder-strip" role="group" aria-label="할 일 폴더">
                   <button
-                    onClick={() => setSelectedFolderId('ALL')}
+                    aria-pressed={selectedFolderId === 'ALL'} onClick={() => switchFolder('ALL')}
                     className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-all shrink-0 border ${
                       isNightMode
                         ? selectedFolderId === 'ALL'
@@ -3381,95 +3549,100 @@
                   >
                     전체 ({activeQuestsCount})
                   </button>
-                  {folders.map((folder) => {
-                    const count = quests.filter((q) => !q.completed && q.folderId === folder.id).length;
-                    const isSelected = selectedFolderId === folder.id;
-                    return (
-                      <button
-                        key={folder.id}
-                        onClick={() => setSelectedFolderId(folder.id)}
-                        className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-all shrink-0 border flex items-center gap-1.5 ${
-                          isNightMode
-                            ? isSelected
-                              ? 'bg-[#F4DA6B] text-[#0D2852] border-[#F4DA6B] font-bold'
-                              : 'bg-[#16396E] text-[#F9F3DF] border-[#F4DA6B]/25 hover:bg-[#1E4A8C]'
-                            : isSelected
-                            ? 'bg-[#111111] text-white border-[#111111]'
-                            : 'bg-white/75 text-[#111111] border-[#111111]/15 hover:bg-white'
-                        }`}
-                      >
-                        <span>{folder.name}</span>
-                        <span className="opacity-60 text-[11px]">{count}</span>
-                      </button>
-                    );
-                  })}
-                  <button
-                    onClick={() => setSelectedFolderId('COMPLETED')}
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-all shrink-0 border flex items-center gap-1.5 ${
-                      isNightMode
-                        ? selectedFolderId === 'COMPLETED'
-                          ? 'bg-[#F4DA6B] text-[#0D2852] border-[#F4DA6B] font-bold'
-                          : 'bg-[#16396E] text-[#F9F3DF] border-[#F4DA6B]/25 hover:bg-[#1E4A8C]'
-                        : selectedFolderId === 'COMPLETED'
-                        ? 'bg-[#111111] text-white border-[#111111]'
-                        : 'bg-white/75 text-[#111111] border-[#111111]/15 hover:bg-white'
-                    }`}
-                  >
-                    <span>✓ 완료한 일</span>
-                    <span className="opacity-60 text-[11px]">{completedQuestsCount}</span>
-                  </button>
+                  <EdgeScroll horizontal selected={selectedFolderId}>
+                    {folders.map((folder) => {
+                      const count = quests.filter((q) => !q.completed && q.folderId === folder.id).length;
+                      const isSelected = selectedFolderId === folder.id;
+                      return (
+                        <button
+                          key={folder.id}
+                          aria-pressed={isSelected} onClick={() => switchFolder(folder.id)}
+                          className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-all shrink-0 border flex items-center gap-1.5 ${
+                            isNightMode
+                              ? isSelected
+                                ? 'bg-[#F4DA6B] text-[#0D2852] border-[#F4DA6B] font-bold'
+                                : 'bg-[#16396E] text-[#F9F3DF] border-[#F4DA6B]/25 hover:bg-[#1E4A8C]'
+                              : isSelected
+                              ? 'bg-[#111111] text-white border-[#111111]'
+                              : 'bg-white/75 text-[#111111] border-[#111111]/15 hover:bg-white'
+                          }`}
+                        >
+                          <span>{folder.name}</span>
+                          <span className="opacity-60 text-[11px]">{count}</span>
+                        </button>
+                      );
+                    })}
+                    <button
+                      aria-pressed={selectedFolderId === 'COMPLETED'} onClick={() => switchFolder('COMPLETED')}
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-all shrink-0 border flex items-center gap-1.5 ${
+                        isNightMode
+                          ? selectedFolderId === 'COMPLETED'
+                            ? 'bg-[#F4DA6B] text-[#0D2852] border-[#F4DA6B] font-bold'
+                            : 'bg-[#16396E] text-[#F9F3DF] border-[#F4DA6B]/25 hover:bg-[#1E4A8C]'
+                          : selectedFolderId === 'COMPLETED'
+                          ? 'bg-[#111111] text-white border-[#111111]'
+                          : 'bg-white/75 text-[#111111] border-[#111111]/15 hover:bg-white'
+                      }`}
+                    >
+                      <span>✓ 완료한 일</span>
+                      <span className="opacity-60 text-[11px]">{completedQuestsCount}</span>
+                    </button>
+                  </EdgeScroll>
                 </div>
 
                 {selectedFolderId !== 'COMPLETED' && (
-                  <form
-                    onSubmit={handleAddQuest}
-                    className={`backdrop-blur-xs rounded-[24px] p-3.5 space-y-2.5 ${
-                      isNightMode ? 'bg-[#153970]/85 border border-[#F4DA6B]/20' : 'bg-white/60'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="text"
-                        value={quickQuestTitle}
-                        onChange={(e) => setQuickQuestTitle(e.target.value)}
-                        placeholder="새로운 할 일 입력..."
-                        className="flex-1 bg-white/95 rounded-full px-4 py-2 text-xs text-[#111111] placeholder-[#7A8894] focus:outline-none focus:ring-1 focus:ring-[#111111]"
-                      />
-                      <button
-                        type="submit"
-                        className={`px-4 py-2 rounded-full text-xs font-medium transition-colors flex items-center gap-1 shrink-0 ${
-                          isNightMode
-                            ? 'bg-[#F4DA6B] hover:bg-[#FCE686] text-[#0D2852] font-bold'
-                            : 'bg-[#111111] hover:bg-[#2A2A2A] text-white'
-                        }`}
-                      >
-                        <span>+ 추가</span>
-                      </button>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      {selectedFolderId === 'ALL' && (
-                        <select
-                          value={quickQuestFolderId}
-                          onChange={(e) => setQuickQuestFolderId(e.target.value)}
-                          className="bg-white/95 rounded-full px-3 py-1.5 text-[11px] font-medium text-[#111111] focus:outline-none"
+                  <details className="compact-editor board-editor">
+                    <summary>+ 할 일 추가</summary>
+                    <form
+                      onSubmit={handleAddQuest}
+                      className={`backdrop-blur-xs rounded-[24px] p-3.5 space-y-2.5 ${
+                        isNightMode ? 'bg-[#153970]/85 border border-[#F4DA6B]/20' : 'bg-white/60'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          value={quickQuestTitle}
+                          onChange={(e) => setQuickQuestTitle(e.target.value)}
+                          placeholder="새로운 할 일 입력..."
+                          className="flex-1 bg-white/95 rounded-full px-4 py-2 text-xs text-[#111111] placeholder-[#7A8894] focus:outline-none focus:ring-1 focus:ring-[#111111]"
+                        />
+                        <button
+                          type="submit"
+                          className={`px-4 py-2 rounded-full text-xs font-medium transition-colors flex items-center gap-1 shrink-0 ${
+                            isNightMode
+                              ? 'bg-[#F4DA6B] hover:bg-[#FCE686] text-[#0D2852] font-bold'
+                              : 'bg-[#111111] hover:bg-[#2A2A2A] text-white'
+                          }`}
                         >
-                          {folders.map((f) => (
-                            <option key={f.id} value={f.id}>
-                              {f.name}
-                            </option>
-                          ))}
-                        </select>
-                      )}
-                      <input
-                        type="text"
-                        value={quickQuestQuota}
-                        onChange={(e) => setQuickQuestQuota(e.target.value)}
-                        placeholder="목표 분량 (예: 20p, 30분)"
-                        className="flex-1 min-w-[140px] bg-white/95 rounded-full px-3.5 py-1.5 text-[11px] text-[#111111] placeholder-[#7A8894] focus:outline-none focus:ring-1 focus:ring-[#111111]"
-                      />
-                    </div>
-                  </form>
+                          <span>+ 추가</span>
+                        </button>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        {selectedFolderId === 'ALL' && (
+                          <select
+                            value={quickQuestFolderId}
+                            onChange={(e) => setQuickQuestFolderId(e.target.value)}
+                            className="bg-white/95 rounded-full px-3 py-1.5 text-[11px] font-medium text-[#111111] focus:outline-none"
+                          >
+                            {folders.map((f) => (
+                              <option key={f.id} value={f.id}>
+                                {f.name}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                        <input
+                          type="text"
+                          value={quickQuestQuota}
+                          onChange={(e) => setQuickQuestQuota(e.target.value)}
+                          placeholder="목표 분량 (예: 20p, 30분)"
+                          className="flex-1 min-w-[140px] bg-white/95 rounded-full px-3.5 py-1.5 text-[11px] text-[#111111] placeholder-[#7A8894] focus:outline-none focus:ring-1 focus:ring-[#111111]"
+                        />
+                      </div>
+                    </form>
+                  </details>
                 )}
 
                 <div
@@ -3499,7 +3672,9 @@
                   )}
                 </div>
 
-                <div className="space-y-2.5 max-h-[420px] overflow-y-auto pr-1">
+                <div className="board-window" ref={boardWindow}>
+                  <div key={selectedFolderId} className="board-page" style={{ '--slide-from': (folderDirection.current * 26) + 'px' }}>
+                  <EdgeScroll>
                   {visibleQuests.length === 0 ? (
                     <div className="bg-white/75 rounded-[26px] p-8 text-center space-y-2">
                       <CupQuokkaAccent />
@@ -3523,7 +3698,7 @@
 
                       return (
                         <div
-                          key={quest.id}
+                          key={quest.id} id={'quest-item-' + quest.id}
                           ref={(el) => {
                             questItemRefs.current[quest.id] = el;
                           }}
@@ -3678,6 +3853,8 @@
                       );
                     })
                   )}
+                  </EdgeScroll>
+                  </div>
                 </div>
 
                 <hr
@@ -4061,7 +4238,7 @@
           {/* MODAL 1: 폴더 관리 */}
           {isFolderModalOpen && (
             <div
-              className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4"
+              className="archive-modal fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4"
               onClick={() => setIsFolderModalOpen(false)}
             >
               <div
@@ -4146,7 +4323,7 @@
           {/* MODAL 2: 날짜 상세 모달 */}
           {activeDateModalKey && (
             <div
-              className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4"
+              className="date-detail archive-modal fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4"
               onClick={() => setActiveDateModalKey(null)}
             >
               <div
@@ -4178,7 +4355,7 @@
                       .map((q) => (
                         <div
                           key={q.id}
-                          className="flex items-center justify-between bg-white border border-black/8 rounded-2xl px-3.5 py-2 text-xs"
+                          className="date-entry flex items-center justify-between bg-white border border-black/8 rounded-2xl px-3.5 py-2 text-xs"
                         >
                           <button
                             onClick={() => handleToggleQuestComplete(q.id)}
@@ -4207,54 +4384,56 @@
                 </div>
 
                 <div className="space-y-2 pt-2 border-t border-black/8">
-                  <div className="text-[11px] font-semibold text-[#555555]">개인 일정 · 메모 추가</div>
-                  <form onSubmit={handleAddDayNote} className="space-y-2">
-                    <div className="flex gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setNewNoteType('note')}
-                        className={`flex-1 py-1.5 rounded-full text-xs font-medium border ${
-                          newNoteType === 'note'
-                            ? 'bg-[#111111] text-white border-[#111111]'
-                            : 'bg-white border-black/15 text-[#555555]'
-                        }`}
-                      >
-                        📌 일반 일정
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setNewNoteType('deadline')}
-                        className={`flex-1 py-1.5 rounded-full text-xs font-medium border ${
-                          newNoteType === 'deadline'
-                            ? 'bg-[#111111] text-white border-[#111111]'
-                            : 'bg-white border-black/15 text-[#555555]'
-                        }`}
-                      >
-                        🚩 중요 마감
-                      </button>
-                    </div>
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        value={newNoteText}
-                        onChange={(e) => setNewNoteText(e.target.value)}
-                        placeholder="일정이나 메모 입력..."
-                        className="flex-1 bg-white border border-black/15 rounded-full px-3.5 py-2 text-xs text-[#111111] focus:outline-none focus:border-black"
-                      />
-                      <button
-                        type="submit"
-                        className="px-4 py-2 rounded-full bg-[#111111] text-white text-xs font-medium"
-                      >
-                        추가
-                      </button>
-                    </div>
-                  </form>
+                  <details className="compact-editor">
+                    <summary>+ 개인 일정 · 메모 추가</summary>
+                    <form onSubmit={handleAddDayNote} className="space-y-2">
+                      <div className="flex gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setNewNoteType('note')}
+                          className={`flex-1 py-1.5 rounded-full text-xs font-medium border ${
+                            newNoteType === 'note'
+                              ? 'bg-[#111111] text-white border-[#111111]'
+                              : 'bg-white border-black/15 text-[#555555]'
+                          }`}
+                        >
+                          📌 일반 일정
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setNewNoteType('deadline')}
+                          className={`flex-1 py-1.5 rounded-full text-xs font-medium border ${
+                            newNoteType === 'deadline'
+                              ? 'bg-[#111111] text-white border-[#111111]'
+                              : 'bg-white border-black/15 text-[#555555]'
+                          }`}
+                        >
+                          🚩 중요 마감
+                        </button>
+                      </div>
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          value={newNoteText}
+                          onChange={(e) => setNewNoteText(e.target.value)}
+                          placeholder="일정이나 메모 입력..."
+                          className="flex-1 bg-white border border-black/15 rounded-full px-3.5 py-2 text-xs text-[#111111] focus:outline-none focus:border-black"
+                        />
+                        <button
+                          type="submit"
+                          className="px-4 py-2 rounded-full bg-[#111111] text-white text-xs font-medium"
+                        >
+                          추가
+                        </button>
+                      </div>
+                    </form>
+                  </details>
 
                   <div className="space-y-1.5 pt-1">
                     {(dayNotes[activeDateModalKey] || []).map((n) => (
                       <div
-                        key={n.id}
-                        className="flex items-center justify-between bg-white border border-black/8 rounded-2xl px-3.5 py-2 text-xs"
+                        key={n.id} id={'day-note-' + n.id}
+                        className="date-entry flex items-center justify-between bg-white border border-black/8 rounded-2xl px-3.5 py-2 text-xs"
                       >
                         <button
                           onClick={() => handleToggleDayNote(activeDateModalKey, n.id)}
@@ -4423,7 +4602,7 @@
           {/* MODAL 4: 백업 / 복원 & 초기화 */}
           {isResetModalOpen && (
             <div
-              className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4"
+              className="archive-modal fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4"
               onClick={() => setIsResetModalOpen(false)}
             >
               <div
@@ -4499,7 +4678,7 @@
           {/* MODAL 5: 지난 일기 모아보기 */}
           {isDiaryArchiveOpen && (
             <div
-              className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4"
+              className="archive-modal fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4"
               onClick={() => setIsDiaryArchiveOpen(false)}
             >
               <div
@@ -4560,7 +4739,7 @@
           {/* MODAL 6: INTERACTIVE TIMELINE */}
           {isTimelineModalOpen && (
             <div
-              className="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6"
+              className="archive-modal fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6"
               onClick={() => setIsTimelineModalOpen(false)}
             >
               <div
@@ -5024,7 +5203,7 @@
                     </div>
                   </form>
                 ) : (
-                  <div className="flex-1 flex flex-col min-h-0 space-y-3.5">
+                  <div className="panel-enter flex-1 flex flex-col min-h-0 space-y-3.5">
                     {/* 비밀 목표 / 비밀 메모 탭 전환 스위치 */}
                     <div className="grid grid-cols-2 gap-1.5 bg-[#EFECE6] p-1 rounded-full shrink-0">
                       <button
@@ -5099,7 +5278,7 @@
                               const isNoteOpen = expandedSecretGoalId === goal.id;
                               return (
                                 <div
-                                  key={goal.id}
+                                  key={goal.id} id={'vault-item-' + goal.id}
                                   className="bg-white border border-black/8 rounded-2xl p-3.5 space-y-2 transition-colors"
                                 >
                                   {editingSecretGoalId === goal.id ? (
@@ -5280,7 +5459,7 @@
                               const isExpanded = expandedSecretMemoId === memo.id;
                               return (
                                 <div
-                                  key={memo.id}
+                                  key={memo.id} id={'vault-item-' + memo.id}
                                   onClick={() =>
                                     editingSecretMemoId !== memo.id &&
                                     setExpandedSecretMemoId((prev) =>
