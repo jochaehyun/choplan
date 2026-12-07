@@ -153,17 +153,96 @@
         transparent calc(50% + 0.65px)
       );
     }
+    .archive-backdrop {
+      --archive-sky: #B9D1DF;
+      --scene-top: #d9edf6;
+      --scene-base: #fff6df;
+      --hill-near: #c6dbbf;
+      --hill-far: #dce8cd;
+      --brand-ink: #304859;
+      --paw-ink: #946249;
+      background-color: var(--archive-sky);
+    }
+    .night-theme .archive-backdrop {
+      --archive-sky: #0D2852;
+      --scene-top: #1c4274;
+      --scene-base: #34577e;
+      --hill-near: #234562;
+      --hill-far: #365975;
+      --brand-ink: #fff1bf;
+      --paw-ink: #f4da6b;
+    }
+    .archive-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      color: var(--brand-ink);
+      font-size: clamp(11px, 1.25vw, 14px);
+      font-weight: 750;
+      line-height: 1.2;
+      letter-spacing: .09em;
+    }
+    .archive-brand::before {
+      content: '';
+      width: 18px;
+      height: 19px;
+      flex: none;
+      transform: rotate(-14deg);
+      background:
+        radial-gradient(ellipse 5px 4px at 50% 69%, var(--paw-ink) 92%, transparent 100%),
+        radial-gradient(ellipse 2px 3px at 19% 44%, var(--paw-ink) 92%, transparent 100%),
+        radial-gradient(ellipse 2px 3px at 43% 27%, var(--paw-ink) 92%, transparent 100%),
+        radial-gradient(ellipse 2px 3px at 69% 30%, var(--paw-ink) 92%, transparent 100%),
+        radial-gradient(ellipse 2px 3px at 87% 49%, var(--paw-ink) 92%, transparent 100%);
+    }
+    .quokka-postcard {
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, .48);
+      border-radius: 25px;
+      background:
+        radial-gradient(ellipse 75% 33% at 96% 113%, var(--hill-near) 98%, transparent 100%),
+        radial-gradient(ellipse 70% 28% at 9% 114%, var(--hill-far) 98%, transparent 100%),
+        linear-gradient(150deg, var(--scene-top), var(--scene-base));
+      box-shadow: 0 4px 12px rgba(24, 57, 86, .09);
+    }
+    .quokka-postcard::before {
+      content: '';
+      position: absolute;
+      z-index: -1;
+      top: 10%;
+      right: 7%;
+      width: 72px;
+      height: 36px;
+      pointer-events: none;
+      background:
+        radial-gradient(ellipse 13px 7px at 67% 72%, #fffdf5 94%, transparent),
+        radial-gradient(circle 8px at 55% 61%, #fffdf5 94%, transparent),
+        radial-gradient(ellipse 14px 7px at 43% 73%, #fffdf5 94%, transparent),
+        radial-gradient(circle 12px at 73% 40%, #f6cb77 94%, transparent);
+    }
+    .night-theme .quokka-postcard { border-color: rgba(206, 225, 249, .23); }
+    .night-theme .quokka-postcard::before {
+      background:
+        radial-gradient(circle 1.5px at 16% 28%, #fff3c6 90%, transparent),
+        radial-gradient(circle 2px at 35% 71%, #f4da6b 90%, transparent),
+        radial-gradient(circle 1.5px at 94% 19%, #fff3c6 90%, transparent),
+        radial-gradient(circle 11px at 73% 32%, var(--scene-top) 96%, transparent),
+        radial-gradient(circle 12px at 66% 44%, #f8dc86 94%, transparent);
+    }
     .phone-planner {
-      --paper: #f9f7f1;
-      --surface: #fffdf8;
-      --ink: #213e43;
-      --muted: #526b6a;
-      --line: #cbd5cb;
-      --accent: #254f51;
+      --surface: #fffcf5;
+      --ink: #233d4b;
+      --muted: #455c69;
+      --line: #bccbd2;
+      --accent: #315769;
       --accent-ink: #fffdf8;
-      --sky: #c8dfe3;
+      --sky: #e0edf2;
+      position: relative;
+      z-index: 1;
       flex: 1;
-      background: var(--paper);
+      background: var(--archive-sky);
       color: var(--ink);
       min-height: 100vh;
       min-height: 100dvh;
@@ -171,26 +250,24 @@
       overflow-wrap: anywhere;
     }
     .night-theme .phone-planner {
-      --paper: #11263c;
-      --surface: #1b354c;
+      --surface: #18375a;
       --ink: #f6f2df;
       --muted: #b8c8ce;
       --line: #3a5668;
       --accent: #f0d576;
       --accent-ink: #182e40;
-      --sky: #24425e;
+      --sky: #25496f;
     }
     .phone-planner button, .phone-planner input, .phone-planner select { font: inherit; }
     .phone-planner button { touch-action: manipulation; }
     .phone-planner :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .phone-header, .phone-main { width: min(100%, 560px); margin: auto; padding-inline: 18px; }
-    .phone-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: max(8px, env(safe-area-inset-top)); }
-    .phone-brand { font-size: 19px; font-weight: 800; letter-spacing: -.06em; }
-    .phone-account { min-height: 44px; color: var(--muted); font-size: 12px !important; }
+    .phone-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 10px; padding-top: max(8px, env(safe-area-inset-top)); }
+    .phone-header .archive-brand { padding-block: 8px; letter-spacing: .06em; }
+    .phone-account { margin-left: auto; min-height: 44px; color: var(--muted); font-size: 12px !important; }
     .phone-account span { color: var(--accent); font-size: 9px; }
     .phone-main { padding-top: 7px; }
-    .phone-hero, .phone-calendar { background: var(--sky); border-radius: 22px; padding: 20px; }
-    .phone-hero { overflow: hidden; display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); align-items: center; min-height: 146px; }
+    .phone-hero { padding: 20px; display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); align-items: center; min-height: 146px; }
     .phone-kicker { font-size: 13px; color: var(--muted); font-weight: 650; }
     .phone-planner h1 { font-size: clamp(30px, 8vw, 42px); line-height: 1.15; font-weight: 800; letter-spacing: -.065em; }
     .phone-hero h1 { margin: 6px 0 8px; }
@@ -205,6 +282,9 @@
     .phone-primary:disabled { opacity: .55; }
     .phone-link { color: var(--accent); min-height: 44px; font-weight: 650 !important; }
     .phone-empty, .phone-note, .phone-diary { background: var(--surface); border: 1px solid var(--line); border-radius: 15px; padding: 16px; margin-top: 8px; font-size: 15px; }
+    .phone-list, .phone-menu, .phone-calendar, .phone-diary, .phone-note, .phone-empty {
+      box-shadow: 0 2px 6px rgba(24, 57, 86, .08);
+    }
     .phone-empty { color: var(--muted); }
     .phone-diary { white-space: pre-wrap; }
     .phone-list, .phone-menu { margin-top: 8px; border: 1px solid var(--line); background: var(--surface); border-radius: 16px; padding: 0 12px; }
@@ -223,7 +303,7 @@
     .phone-compose input, .phone-compose select { color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 9px; padding: 6px 10px; min-height: 44px; min-width: 0; font-size: 16px; }
     .phone-compose input { width: 100%; margin-bottom: 8px; }
     .phone-compose select { flex: 1; }
-    .phone-calendar { padding: 18px 8px 10px; }
+    .phone-calendar { padding: 18px 8px 10px; border-radius: 22px; background: var(--sky); }
     .phone-month-head { padding: 0 8px 12px; }
     .phone-month-controls { gap: 0; }
     .phone-month-controls button { font-size: 22px; }
@@ -752,6 +832,9 @@
                   <path d="M196,183 C191,172 187,158 193,156 C198,154 203,170 205,183 Z" fill="#1E1815" />
                   <path d="M251,185 C252,174 254,160 260,161 C265,162 262,176 259,186 Z" fill="#1E1815" />
                   <path d="M312,183 C316,178 329,178 331,183 C332,188 313,188 312,183 Z" fill="#1E1815" />
+                  <ellipse cx="239" cy="113" rx="6" ry="3.5" fill="#df9d8d" />
+                  <ellipse cx="275" cy="111" rx="6" ry="3.5" fill="#df9d8d" />
+                  <path d="M250 120 Q257 127 264 119" fill="none" stroke="#51352c" strokeWidth="2.4" strokeLinecap="round" />
                   <circle cx="249" cy="103" r="2.6" fill="#1C1512" />
                   <circle cx="264" cy="101" r="2.6" fill="#1C1512" />
                   <ellipse cx="257" cy="113" rx="6.5" ry="5.8" fill="#1C1512" />
@@ -1313,6 +1396,10 @@
       );
     }
 
+    function ArchiveBrand() {
+      return <strong className="archive-brand">— QUOKKA QUEST ARCHIVE —</strong>;
+    }
+
     function MobileQuestList({ items, folders, onToggle, onAssign }) {
       return (
         <ul className="phone-list">
@@ -1384,14 +1471,14 @@
       return (
         <div className="phone-planner">
           <header className="phone-header">
-            <strong className="phone-brand">초플랜</strong>
+            <ArchiveBrand />
             <button type="button" className="phone-account" onClick={onAccount} aria-label={'계정 및 백업 · ' + syncLabel}>
               <span aria-hidden="true">●</span> {syncLabel}
             </button>
           </header>
           <main className="phone-main">
             {tab === 'today' && (
-              <section className="phone-hero" aria-label="오늘의 진행 상황">
+              <section className="phone-hero quokka-postcard" aria-label="오늘의 진행 상황">
                 <div>
                   <p className="phone-kicker">{year}년 {weekday}</p>
                   <h1>{monthNumber}월 {dayNumber}일</h1>
@@ -2534,10 +2621,10 @@
 
       return (
         <div
-          className={`min-h-screen w-full font-sans antialiased flex flex-col transition-colors duration-700 ${
+          className={`archive-backdrop min-h-screen w-full font-sans antialiased flex flex-col transition-colors duration-700 ${
             isNightMode
-              ? 'bg-[#0D2852] text-[#F9F3DF] selection:bg-[#F4DA6B] selection:text-[#0D2852]'
-              : 'bg-[#B9D1DF] text-[#111111] selection:bg-[#111111] selection:text-white'
+              ? 'text-[#F9F3DF] selection:bg-[#F4DA6B] selection:text-[#0D2852]'
+              : 'text-[#111111] selection:bg-[#111111] selection:text-white'
           }`}
         >
           {/* 야간 모드일 때 상단 밤하늘 은은한 별빛 배경 레이어 */}
@@ -2594,13 +2681,7 @@
                   </span>
                 </div>
 
-                <div
-                  className={`text-[11px] sm:text-xs font-semibold tracking-[0.24em] uppercase ${
-                    isNightMode ? 'text-[#F4DA6B]/90' : 'text-[#111111]/85'
-                  }`}
-                >
-                  — QUOKKA QUEST ARCHIVE —
-                </div>
+                <ArchiveBrand />
 
                 <div className="flex items-center gap-1.5">
                   <button
@@ -3146,7 +3227,7 @@
                   </div>
                 </div>
 
-                <div className="lg:col-span-6">
+                <div className="lg:col-span-6 quokka-postcard">
                   <PeekingQuokkaIllustration
                     completedCount={completedQuestsCount}
                     totalCount={quests.length}
