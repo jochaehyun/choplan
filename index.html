@@ -264,8 +264,21 @@
     .phone-header, .phone-main { width: min(100%, 560px); margin: auto; padding-inline: 18px; }
     .phone-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 10px; padding-top: max(8px, env(safe-area-inset-top)); }
     .phone-header .archive-brand { padding-block: 8px; letter-spacing: .06em; }
-    .phone-account { margin-left: auto; min-height: 44px; color: var(--muted); font-size: 12px !important; }
-    .phone-account span { color: var(--accent); font-size: 9px; }
+    .archive-sync-button {
+      display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px;
+      border: 1px solid currentColor; border-radius: 999px; font-size: 11px; line-height: 1.35;
+    }
+    .archive-sync-button > [aria-hidden] { font-size: 1.2em; }
+    .archive-sync-button[data-status=synced] > [aria-hidden] { color: #227044; }
+    .night-theme header .archive-sync-button[data-status=synced] > [aria-hidden] { color: #b6eac8; }
+    @media (max-width: 639px) {
+      header:not(.phone-header) .archive-sync-label { display: none; }
+    }
+    .archive-sync-button:disabled { cursor: progress; }
+    .phone-header .archive-sync-button {
+      margin-left: auto; min-height: 44px; padding: 0 3px; border: 0;
+      color: var(--accent); font-size: 12px;
+    }
     .phone-main { padding-top: 7px; }
     .phone-hero { padding: 20px; display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); align-items: center; min-height: 146px; }
     .phone-kicker { font-size: 13px; color: var(--muted); font-weight: 650; }
@@ -1079,6 +1092,7 @@
         payload: archivePayload(cache?.payload ?? legacy),
         status: ownerId ? 'connecting' : 'local',
         cacheError: false,
+        realtimeStatus: ownerId ? 'joining' : null,
         vaultEpoch: 0
       };
       const listeners = new Set();
@@ -1201,12 +1215,39 @@
           const refresh = () => {
             if (document.visibilityState === 'visible') sync();
           };
+          let channel;
+          if (ownerId) {
+            const filter = { schema: 'public', table: 'quokka_user_archives', filter: 'owner_id=eq.' + ownerId };
+            const onRevision = (event) => {
+              // Fetch through the same conflict-aware path as a manual refresh.
+              // WAL notifications can omit large columns, and can echo our own writes.
+              if (event.new?.revision !== revision) refresh();
+            };
+            const setRealtime = (connected) => {
+              const status = connected ? 'connected' : 'unavailable';
+              if (!active || status === state.realtimeStatus) return;
+              change({ realtimeStatus: status });
+              if (connected) refresh(); // Catch edits missed while joining or reconnecting.
+            };
+            try {
+              channel = cloud.channel('quokka-archive-' + ownerId)
+                .on('postgres_changes', { ...filter, event: 'INSERT' }, onRevision)
+                .on('postgres_changes', { ...filter, event: 'UPDATE' }, onRevision)
+                .on('system', {}, (event) => {
+                  if (event.extension === 'postgres_changes') setRealtime(event.status === 'ok');
+                });
+              channel.subscribe((status) => setRealtime(status === 'SUBSCRIBED'));
+            } catch {
+              change({ realtimeStatus: 'unavailable' });
+            }
+          }
           sync();
           window.addEventListener('online', refresh);
           document.addEventListener('visibilitychange', refresh);
           return () => {
             active = false;
             clearTimeout(timer);
+            if (channel) cloud.removeChannel(channel);
             window.removeEventListener('online', refresh);
             document.removeEventListener('visibilitychange', refresh);
           };
@@ -1224,7 +1265,15 @@
       denied: '계정 접근 권한 확인 필요'
     };
 
-    function CloudAccount({ user, store, status }) {
+    function SyncStatusButton({ status, label, action, onClick }) {
+      return <button type="button" className="archive-sync-button" data-status={status}
+        aria-label={label + ' · ' + action} title={action} disabled={status === 'connecting'} onClick={onClick}>
+        <span aria-hidden="true">{status === 'local' ? '●' : '↻'}</span>
+        <span className="archive-sync-label">{label}</span>
+      </button>;
+    }
+
+    function CloudAccount({ user, store, status, realtimeStatus }) {
       const [email, setEmail] = useState('');
       const [password, setPassword] = useState('');
       const [message, setMessage] = useState('');
@@ -1249,8 +1298,12 @@
       return (
         <div className="bg-white border border-black/10 rounded-2xl p-3.5 space-y-2 text-xs">
           <div className="flex justify-between gap-2 font-semibold">
-            <span>계정 동기화</span><span role="status">{SYNC_LABELS[status]}</span>
+            <span>계정 동기화</span>
+            {user ? <SyncStatusButton status={status} label={SYNC_LABELS[status]}
+              action="지금 동기화" onClick={() => store.sync()} /> : <span>{SYNC_LABELS[status]}</span>}
           </div>
+          {user && <p role="status">{realtimeStatus === 'connected' ? '실시간 연결됨'
+            : realtimeStatus === 'joining' ? '실시간 연결 중…' : '실시간 연결 대기 중 · 수동 동기화 가능'}</p>}
           <form onSubmit={authenticate} className="space-y-2">
             {user ? <p>{user.email}</p> : <>
               <p>두 기기에서 같은 플래너 계정으로 로그인하세요. 기존 기기 기록은 JSON으로 백업한 뒤 로그인해서 가져올 수 있어요.</p>
@@ -1267,8 +1320,6 @@
             {!cloud && <p>로그인 모듈을 불러오지 못했어요. 연결을 확인하고 새로고침해 주세요.</p>}
             {message && <p role="alert">{message}</p>}
           </form>
-          {user && status !== 'connecting' && <button type="button" onClick={() => store.sync()}
-            className="underline">다시 동기화</button>}
           {status === 'setup_needed' && <p>프로젝트 관리자가 SQL Editor에서 계정용 마이그레이션을 적용한 뒤 다시 동기화해 주세요.</p>}
           {status === 'conflict' && <div className="space-y-1">
             <p>이 기기의 편집본을 보관하려면 아래에서 JSON 백업을 저장하세요. 서버 기록을 선택하면 이 기기의 편집본을 교체합니다.</p>
@@ -1423,7 +1474,7 @@
 
     const PHONE_TABS = { today: '오늘', calendar: '달력', archive: '보관함' };
 
-    function MobilePlanner({ data, todayKey, isNightMode, syncLabel, onAccount, onTheme, onAdd,
+    function MobilePlanner({ data, todayKey, isNightMode, syncButton, onAccount, onTheme, onAdd,
       onToggle, onAssign, onDayDetail, onTimeline, onDiaries, onFullView, onLock }) {
       const { quests, folders, dailyDiaries, dayNotes } = data;
       const [tab, setTab] = useState('today');
@@ -1472,9 +1523,7 @@
         <div className="phone-planner">
           <header className="phone-header">
             <ArchiveBrand />
-            <button type="button" className="phone-account" onClick={onAccount} aria-label={'계정 및 백업 · ' + syncLabel}>
-              <span aria-hidden="true">●</span> {syncLabel}
-            </button>
+            {syncButton}
           </header>
           <main className="phone-main">
             {tab === 'today' && (
@@ -2619,6 +2668,15 @@
         return <QuokkaSecurityGate onUnlock={() => setIsUnlocked(true)} isNightMode={isNightMode} />;
       }
 
+      function openAccount() {
+        setBackupNotice('');
+        setIsResetModalOpen(true);
+      }
+      const showAccount = !user || cloudSyncStatus === 'conflict';
+      const syncButton = <SyncStatusButton status={cloudSyncStatus}
+        label={archive.cacheError ? '기기 저장 실패' : SYNC_LABELS[cloudSyncStatus]}
+        action={showAccount ? '계정 및 백업' : '지금 동기화'}
+        onClick={showAccount ? openAccount : () => store.sync()} />;
       return (
         <div
           className={`archive-backdrop min-h-screen w-full font-sans antialiased flex flex-col transition-colors duration-700 ${
@@ -2641,8 +2699,7 @@
 
           {phoneWidth && !fullPlanner ? (
             <MobilePlanner data={archive.payload} todayKey={todayKey} isNightMode={isNightMode}
-              syncLabel={archive.cacheError ? '기기 저장 실패' : SYNC_LABELS[cloudSyncStatus]}
-              onAccount={() => { setBackupNotice(''); setIsResetModalOpen(true); }}
+              syncButton={syncButton} onAccount={openAccount}
               onTheme={() => setThemeOverride(isNightMode ? 'day' : 'night')}
               onAdd={addQuest} onToggle={handleToggleQuestComplete} onAssign={openAssignPicker}
               onDayDetail={setActiveDateModalKey} onDiaries={() => setIsDiaryArchiveOpen(true)}
@@ -2684,32 +2741,7 @@
                 <ArchiveBrand />
 
                 <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setBackupNotice('');
-                      setIsResetModalOpen(true);
-                    }}
-                    aria-label="계정 동기화 및 백업" title="계정 동기화 및 백업"
-                    className={`px-2.5 py-1 rounded-full border text-[10px] font-medium transition-all flex items-center gap-1.5 ${
-                      isNightMode
-                        ? 'border-[#F4DA6B]/30 bg-[#153970]/80 text-[#F9F3DF]/90 hover:border-[#F4DA6B]'
-                        : 'border-[#111111]/20 bg-white/70 text-[#111111]/85 hover:bg-white'
-                    }`}
-                  >
-                    <span
-                      className={`w-1.5 h-1.5 rounded-full ${
-                        cloudSyncStatus === 'synced'
-                          ? 'bg-emerald-500'
-                          : cloudSyncStatus === 'connecting'
-                          ? 'bg-amber-400 animate-pulse'
-                          : 'bg-rose-500'
-                      }`}
-                    />
-                    <span className="hidden sm:inline">
-                      {archive.cacheError ? '기기 저장 실패' : SYNC_LABELS[cloudSyncStatus]}
-                    </span>
-                  </button>
+                  {syncButton}
                   <button
                     type="button"
                     onClick={() =>
@@ -2744,10 +2776,7 @@
                     🔒 Lock
                   </button>
                   <button
-                    onClick={() => {
-                      setBackupNotice('');
-                      setIsResetModalOpen(true);
-                    }}
+                    onClick={openAccount} title="계정 및 백업"
                     className={`px-3.5 py-1 rounded-full border text-[11px] font-medium transition-all ${
                       isNightMode
                         ? 'border-[#F4DA6B]/35 text-[#F9F3DF] hover:bg-[#F4DA6B] hover:text-[#0D2852]'
@@ -4345,7 +4374,7 @@
                 <p className="text-xs text-[#666666] leading-relaxed">
                   기기 기록과 로그인한 계정의 기록은 따로 보관됩니다.
                 </p>
-                <CloudAccount user={user} store={store} status={cloudSyncStatus} />
+                <CloudAccount user={user} store={store} status={cloudSyncStatus} realtimeStatus={archive.realtimeStatus} />
                 {archive.cacheError && <p role="alert" className="text-xs text-red-700">
                   브라우저에 저장하지 못했어요. 창을 닫기 전에 JSON 백업을 저장해 주세요.
                 </p>}
