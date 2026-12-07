@@ -11,6 +11,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
   <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.95.3/dist/umd/supabase.js"></script>
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
   <style>
     @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
@@ -755,57 +756,9 @@
     const LOCAL_STORAGE_KEY = 'quokka_quest_local_archive_v1';
     const LEGACY_STORAGE_KEY = 'cozy_cat_editorial_planner_v2';
 
-    // Supabase 클라우드 실시간 동기화 설정
-    const SUPABASE_REST_URL = 'https://vmhuxamfxqktsdagfmjq.supabase.co/rest/v1';
+    const SUPABASE_URL = 'https://vmhuxamfxqktsdagfmjq.supabase.co';
     const SUPABASE_API_KEY = 'sb_publishable_QYoG7eOHUhvyBwwnJSZGdQ_a6Uop1V0';
-    const SUPABASE_TABLE = 'quokka_archives';
-    const SUPABASE_DOC_ID = 'main_quokka_vault';
-
-    async function fetchCloudArchiveState() {
-      try {
-        const res = await fetch(
-          `${SUPABASE_REST_URL}/${SUPABASE_TABLE}?id=eq.${SUPABASE_DOC_ID}&select=payload,updated_at`,
-          {
-            method: 'GET',
-            headers: {
-              apikey: SUPABASE_API_KEY,
-              Authorization: `Bearer ${SUPABASE_API_KEY}`,
-              Accept: 'application/json'
-            }
-          }
-        );
-        if (!res.ok) return { ok: false, status: res.status };
-        const rows = await res.json();
-        if (Array.isArray(rows) && rows.length > 0 && rows[0].payload) {
-          return { ok: true, payload: rows[0].payload, updatedAt: rows[0].updated_at };
-        }
-        return { ok: true, payload: null };
-      } catch (err) {
-        return { ok: false, error: err };
-      }
-    }
-
-    async function pushCloudArchiveState(payloadObj) {
-      try {
-        const res = await fetch(`${SUPABASE_REST_URL}/${SUPABASE_TABLE}?on_conflict=id`, {
-          method: 'POST',
-          headers: {
-            apikey: SUPABASE_API_KEY,
-            Authorization: `Bearer ${SUPABASE_API_KEY}`,
-            'Content-Type': 'application/json',
-            Prefer: 'resolution=merge-duplicates,return=minimal'
-          },
-          body: JSON.stringify({
-            id: SUPABASE_DOC_ID,
-            payload: payloadObj,
-            updated_at: new Date().toISOString()
-          })
-        });
-        return { ok: res.ok, status: res.status };
-      } catch (err) {
-        return { ok: false, error: err };
-      }
-    }
+    const cloud = window.supabase?.createClient(SUPABASE_URL, SUPABASE_API_KEY);
 
     // Web Crypto API 기반 비밀 보관함 SHA-256 검증 + AES-GCM 양방향 암호화 유틸리티
     const SECRET_VAULT_SALT = 'quokka-secret-vault-salt-v1';
@@ -916,18 +869,249 @@
       return JSON.parse(new TextDecoder().decode(plainBuf));
     }
 
-    function loadLocalArchiveState() {
+    function readStored(key) {
       try {
-        const raw = window.localStorage.getItem(LOCAL_STORAGE_KEY);
-        if (raw) return JSON.parse(raw);
-
-        const legacyRaw = window.localStorage.getItem(LEGACY_STORAGE_KEY);
-        if (legacyRaw) return JSON.parse(legacyRaw);
-
-        return null;
-      } catch (e) {
+        return JSON.parse(window.localStorage.getItem(key));
+      } catch {
         return null;
       }
+    }
+
+    function archivePayload(data) {
+      return {
+        folders: Array.isArray(data?.folders) ? data.folders : DEFAULT_FOLDERS,
+        quests: Array.isArray(data?.quests) ? data.quests : DEFAULT_QUESTS,
+        dayNotes: data?.dayNotes ?? {},
+        dailyDiaries: data?.dailyDiaries ?? {},
+        heroNotes: Array.isArray(data?.heroNotes) ? data.heroNotes : [],
+        quokkaQnaList: Array.isArray(data?.quokkaQnaList) ? data.quokkaQnaList : [],
+        encryptedSecretVault: data?.encryptedSecretVault ?? null,
+        timelineItems: Array.isArray(data?.timelineItems) ? data.timelineItems : DEFAULT_TIMELINE_ITEMS
+      };
+    }
+
+    // Each account has its own offline draft and remembers the last server revision it saw.
+    function createArchiveStore(ownerId) {
+      const key = LOCAL_STORAGE_KEY + (ownerId ? ':user:' + ownerId : ':guest');
+      const cache = readStored(key);
+      const legacy = ownerId ? null : readStored(LOCAL_STORAGE_KEY) ?? readStored(LEGACY_STORAGE_KEY);
+      let revision = cache?.revision ?? null;
+      let dirty = Boolean(cache?.dirty);
+      let state = {
+        payload: archivePayload(cache?.payload ?? legacy),
+        status: ownerId ? 'connecting' : 'local',
+        cacheError: false,
+        vaultEpoch: 0
+      };
+      const listeners = new Set();
+      let active = true;
+      let busy = false;
+      let queued = false;
+      let timer;
+
+      function change(patch) {
+        state = { ...state, ...patch };
+        listeners.forEach(notify => notify());
+      }
+
+      function saveDraft() {
+        try {
+          localStorage.setItem(key, JSON.stringify({ payload: state.payload, revision, dirty }));
+          if (state.cacheError) change({ cacheError: false });
+        } catch {
+          if (!state.cacheError) change({ cacheError: true });
+        }
+      }
+
+      function schedule() {
+        clearTimeout(timer);
+        if (ownerId && active) timer = setTimeout(() => sync(), 400);
+      }
+
+      async function sync(discardDraft = false) {
+        if (!active || !ownerId) return;
+        if (busy) {
+          queued = true;
+          return;
+        }
+        busy = true;
+        const atStart = state.payload;
+        change({ status: 'connecting' });
+        try {
+          const table = cloud.from('quokka_user_archives');
+          const { data: row, error } = await table.select('revision,payload')
+            .eq('owner_id', ownerId).maybeSingle();
+          if (error) throw error;
+          if (!active) return;
+          const remoteRevision = row?.revision ?? null;
+          if (remoteRevision !== revision) {
+            // An edit during a pending read is also a draft. Never overwrite it silently.
+            if (dirty && !(discardDraft && atStart === state.payload)) {
+              change({ status: 'conflict' });
+              return;
+            }
+            const remote = archivePayload(row?.payload);
+            const localVault = state.payload.encryptedSecretVault;
+            const newVault = remote.encryptedSecretVault;
+            const vaultChanged = localVault?.ct !== newVault?.ct || localVault?.iv !== newVault?.iv;
+            revision = remoteRevision;
+            dirty = false;
+            change({ payload: remote, vaultEpoch: state.vaultEpoch + Number(vaultChanged) });
+            saveDraft();
+          }
+          // An empty account does not upload sample data until the user makes an edit.
+          if (dirty) {
+            const sent = state.payload;
+            const next = (revision ?? 0) + 1;
+            const write = revision === null
+              ? table.insert({ owner_id: ownerId, payload: sent, revision: next })
+              : table.update({ payload: sent, revision: next })
+                  .eq('owner_id', ownerId).eq('revision', revision);
+            const { data, error: writeError } = await write.select('revision').maybeSingle();
+            if (!active) return;
+            if (writeError?.code === '23505' || (!writeError && !data)) {
+              change({ status: 'conflict' });
+              return;
+            }
+            if (writeError) throw writeError;
+            revision = data.revision;
+            dirty = sent !== state.payload;
+            saveDraft();
+            if (dirty) queued = true;
+          }
+          change({ status: dirty ? 'connecting' : 'synced' });
+        } catch (err) {
+          if (active) {
+            const missing = ['PGRST205', '42P01'].includes(err?.code);
+            const denied = ['42501', 'PGRST301', 'PGRST303'].includes(err?.code);
+            change({ status: missing ? 'setup_needed' : denied ? 'denied' : 'offline' });
+          }
+        } finally {
+          busy = false;
+          if (queued && active) {
+            queued = false;
+            schedule();
+          }
+        }
+      }
+
+      return {
+        subscribe(notify) {
+          listeners.add(notify);
+          return () => listeners.delete(notify);
+        },
+        getSnapshot: () => state,
+        legacy,
+        field(name) {
+          return [state.payload[name], (update) => {
+            if (!active) return;
+            const prev = state.payload[name];
+            const value = typeof update === 'function' ? update(prev) : update;
+            if (Object.is(value, prev)) return;
+            dirty = true;
+            change({
+              payload: { ...state.payload, [name]: value },
+              status: ownerId && state.status !== 'conflict' ? 'connecting' : state.status
+            });
+            saveDraft();
+            if (state.status !== 'conflict') schedule();
+          }];
+        },
+        sync,
+        start() {
+          active = true;
+          const refresh = () => {
+            if (document.visibilityState === 'visible') sync();
+          };
+          sync();
+          window.addEventListener('online', refresh);
+          document.addEventListener('visibilitychange', refresh);
+          return () => {
+            active = false;
+            clearTimeout(timer);
+            window.removeEventListener('online', refresh);
+            document.removeEventListener('visibilitychange', refresh);
+          };
+        }
+      };
+    }
+
+    const SYNC_LABELS = {
+      local: '이 기기에만 저장',
+      synced: '계정과 동기화 완료',
+      connecting: '동기화 중',
+      setup_needed: 'DB 설정 필요',
+      conflict: '다른 기기의 변경사항과 충돌',
+      offline: '서버 연결 실패',
+      denied: '계정 접근 권한 확인 필요'
+    };
+
+    function CloudAccount({ user, store, status }) {
+      const [email, setEmail] = useState('');
+      const [password, setPassword] = useState('');
+      const [message, setMessage] = useState('');
+      const [pending, setPending] = useState(false);
+
+      async function authenticate(e) {
+        e.preventDefault();
+        setPending(true);
+        setMessage('');
+        try {
+          const { error } = user
+            ? await cloud.auth.signOut({ scope: 'local' })
+            : await cloud.auth.signInWithPassword({ email: email.trim(), password });
+          if (error) throw error;
+        } catch {
+          setMessage(user ? '로그아웃에 실패했어요. 다시 시도해 주세요.' : '로그인에 실패했어요. 이메일, 비밀번호와 연결 상태를 확인해 주세요.');
+        } finally {
+          setPending(false);
+        }
+      }
+
+      return (
+        <div className="bg-white border border-black/10 rounded-2xl p-3.5 space-y-2 text-xs">
+          <div className="flex justify-between gap-2 font-semibold">
+            <span>계정 동기화</span><span role="status">{SYNC_LABELS[status]}</span>
+          </div>
+          <form onSubmit={authenticate} className="space-y-2">
+            {user ? <p>{user.email}</p> : <>
+              <p>두 기기에서 같은 플래너 계정으로 로그인하세요. 기존 기기 기록은 JSON으로 백업한 뒤 로그인해서 가져올 수 있어요.</p>
+              <input aria-label="계정 이메일" type="email" autoComplete="username" required
+                className="w-full border rounded-lg p-2" placeholder="이메일"
+                value={email} onChange={e => setEmail(e.target.value)} />
+              <input aria-label="계정 비밀번호" type="password" autoComplete="current-password" required
+                className="w-full border rounded-lg p-2" placeholder="비밀번호"
+                value={password} onChange={e => setPassword(e.target.value)} />
+            </>}
+            <button type="submit" disabled={pending || !cloud} className="border rounded-full px-3 py-1.5">
+              {user ? '이 기기에서 로그아웃' : '계정 로그인'}
+            </button>
+            {!cloud && <p>로그인 모듈을 불러오지 못했어요. 연결을 확인하고 새로고침해 주세요.</p>}
+            {message && <p role="alert">{message}</p>}
+          </form>
+          {user && status !== 'connecting' && <button type="button" onClick={() => store.sync()}
+            className="underline">다시 동기화</button>}
+          {status === 'setup_needed' && <p>프로젝트 관리자가 SQL Editor에서 계정용 마이그레이션을 적용한 뒤 다시 동기화해 주세요.</p>}
+          {status === 'conflict' && <div className="space-y-1">
+            <p>이 기기의 편집본을 보관하려면 아래에서 JSON 백업을 저장하세요. 서버 기록을 선택하면 이 기기의 편집본을 교체합니다.</p>
+            <button type="button" className="underline" onClick={() => store.sync(true)}>서버 기록으로 이 기기 교체</button>
+          </div>}
+        </div>
+      );
+    }
+
+    function ArchiveSession() {
+      const [user, setUser] = useState(cloud ? undefined : null);
+      const [isUnlocked, setIsUnlocked] = useState(false);
+      useEffect(() => {
+        if (!cloud) return;
+        const { data } = cloud.auth.onAuthStateChange((_event, session) => {
+          setUser(session?.user ?? null);
+        });
+        return () => data.subscription.unsubscribe();
+      }, []);
+      if (user === undefined) return <p className="p-6">계정을 확인하고 있어요…</p>;
+      return <App key={user?.id || 'guest'} user={user} isUnlocked={isUnlocked} setIsUnlocked={setIsUnlocked} />;
     }
 
     const TIMELINE_NODE_COLORS = [
@@ -1021,8 +1205,11 @@
       );
     }
 
-    function App() {
-      const [isUnlocked, setIsUnlocked] = useState(false);
+    function App({ user, isUnlocked, setIsUnlocked }) {
+      const store = useMemo(() => createArchiveStore(user?.id), [user?.id]);
+      const archive = React.useSyncExternalStore(store.subscribe, store.getSnapshot);
+      const cloudSyncStatus = archive.status;
+      useEffect(() => store.start(), [store]);
 
       // 오후 10시 ~ 오전 8시 자동 야간 모드 + 수동 전환 지원
       const [themeOverride, setThemeOverride] = useState(null);
@@ -1051,52 +1238,21 @@
       });
 
       const dailyFortune = useMemo(() => getDailyFortune(), []);
-      const initialLocalState = useMemo(() => loadLocalArchiveState(), []);
-
-      const [folders, setFolders] = useState(() =>
-        Array.isArray(initialLocalState?.folders) && initialLocalState.folders.length > 0
-          ? initialLocalState.folders
-          : DEFAULT_FOLDERS
-      );
-      const [quests, setQuests] = useState(() =>
-        Array.isArray(initialLocalState?.quests) ? initialLocalState.quests : DEFAULT_QUESTS
-      );
-      const [dayNotes, setDayNotes] = useState(() =>
-        initialLocalState?.dayNotes && typeof initialLocalState.dayNotes === 'object'
-          ? initialLocalState.dayNotes
-          : {}
-      );
-      const [dailyDiaries, setDailyDiaries] = useState(() =>
-        initialLocalState?.dailyDiaries && typeof initialLocalState.dailyDiaries === 'object'
-          ? initialLocalState.dailyDiaries
-          : {}
-      );
-      const [heroNotes, setHeroNotes] = useState(() =>
-        Array.isArray(initialLocalState?.heroNotes) ? initialLocalState.heroNotes : []
-      );
-      const [quokkaQnaList, setQuokkaQnaList] = useState(() =>
-        Array.isArray(initialLocalState?.quokkaQnaList) ? initialLocalState.quokkaQnaList : []
-      );
+      const [folders, setFolders] = store.field('folders');
+      const [quests, setQuests] = store.field('quests');
+      const [dayNotes, setDayNotes] = store.field('dayNotes');
+      const [dailyDiaries, setDailyDiaries] = store.field('dailyDiaries');
+      const [heroNotes, setHeroNotes] = store.field('heroNotes');
+      const [quokkaQnaList, setQuokkaQnaList] = store.field('quokkaQnaList');
+      const [timelineItems, setTimelineItems] = store.field('timelineItems');
+      const [encryptedVaultBlob, setEncryptedVaultBlob] = store.field('encryptedSecretVault');
       const [secretGoals, setSecretGoals] = useState([]);
       const [secretMemos, setSecretMemos] = useState([]);
-      const [encryptedVaultBlob, setEncryptedVaultBlob] = useState(() =>
-        initialLocalState?.encryptedSecretVault || null
-      );
       const [legacyPlainSecrets, setLegacyPlainSecrets] = useState(() => ({
-        goals: Array.isArray(initialLocalState?.secretGoals) ? initialLocalState.secretGoals : [],
-        memos: Array.isArray(initialLocalState?.secretMemos) ? initialLocalState.secretMemos : []
+        goals: store.legacy?.secretGoals ?? [],
+        memos: store.legacy?.secretMemos ?? []
       }));
       const [activeVaultKeyPass, setActiveVaultKeyPass] = useState('');
-      const [timelineItems, setTimelineItems] = useState(() =>
-        Array.isArray(initialLocalState?.timelineItems)
-          ? initialLocalState.timelineItems
-          : DEFAULT_TIMELINE_ITEMS
-      );
-
-      // Supabase 클라우드 동기화 상태 ('connecting' | 'synced' | 'offline' | 'setup_needed')
-      const [cloudSyncStatus, setCloudSyncStatus] = useState('connecting');
-      const [isCloudHydrated, setIsCloudHydrated] = useState(false);
-      const isApplyingRemoteRef = useRef(false);
 
       // Workspace 우측 드래그 비밀 목표 서랍 상태 (useEffect 참조보다 먼저 선언)
       const [workspacePullX, setWorkspacePullX] = useState(0);
@@ -1124,6 +1280,7 @@
       // 잠금 해제 상태일 때 비밀 목표·메모를 AES-GCM 암호문으로 실시간 암호화
       useEffect(() => {
         if (!isSecretUnlocked || !activeVaultKeyPass) return;
+        const epoch = archive.vaultEpoch;
         let cancelled = false;
         (async () => {
           try {
@@ -1131,7 +1288,7 @@
               secretGoals,
               secretMemos
             });
-            if (!cancelled) {
+            if (!cancelled && store.getSnapshot().vaultEpoch === epoch) {
               setEncryptedVaultBlob(encrypted);
             }
           } catch (err) {
@@ -1143,87 +1300,9 @@
         };
       }, [isSecretUnlocked, activeVaultKeyPass, secretGoals, secretMemos]);
 
-      // 앱 시작 시 Supabase 클라우드에서 최신 데이터 불러오기
       useEffect(() => {
-        let mounted = true;
-        (async () => {
-          const result = await fetchCloudArchiveState();
-          if (!mounted) return;
-
-          if (result.ok) {
-            if (result.payload && typeof result.payload === 'object') {
-              isApplyingRemoteRef.current = true;
-              const p = result.payload;
-              if (Array.isArray(p.folders) && p.folders.length > 0) setFolders(p.folders);
-              if (Array.isArray(p.quests)) setQuests(p.quests);
-              if (p.dayNotes && typeof p.dayNotes === 'object') setDayNotes(p.dayNotes);
-              if (p.dailyDiaries && typeof p.dailyDiaries === 'object') setDailyDiaries(p.dailyDiaries);
-              if (Array.isArray(p.heroNotes)) setHeroNotes(p.heroNotes);
-              if (Array.isArray(p.quokkaQnaList)) setQuokkaQnaList(p.quokkaQnaList);
-              if (p.encryptedSecretVault) setEncryptedVaultBlob(p.encryptedSecretVault);
-              if (Array.isArray(p.timelineItems)) setTimelineItems(p.timelineItems);
-              setTimeout(() => {
-                isApplyingRemoteRef.current = false;
-              }, 100);
-            }
-            setCloudSyncStatus('synced');
-          } else if (result.status === 404) {
-            setCloudSyncStatus('setup_needed');
-          } else {
-            setCloudSyncStatus('offline');
-          }
-          setIsCloudHydrated(true);
-        })();
-        return () => {
-          mounted = false;
-        };
-      }, []);
-
-      // 브라우저 localStorage + Supabase 클라우드 자동 영구 저장 (비밀 데이터는 암호문만 저장)
-      useEffect(() => {
-        const snapshotPayload = {
-          folders,
-          quests,
-          dayNotes,
-          dailyDiaries,
-          heroNotes,
-          quokkaQnaList,
-          encryptedSecretVault: encryptedVaultBlob,
-          timelineItems
-        };
-
-        try {
-          window.localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(snapshotPayload));
-        } catch (err) {
-          console.error('로컬 저장 오류:', err);
-        }
-
-        if (!isCloudHydrated || isApplyingRemoteRef.current) return;
-
-        const syncTimer = setTimeout(async () => {
-          setCloudSyncStatus('connecting');
-          const res = await pushCloudArchiveState(snapshotPayload);
-          if (res.ok) {
-            setCloudSyncStatus('synced');
-          } else if (res.status === 404) {
-            setCloudSyncStatus('setup_needed');
-          } else {
-            setCloudSyncStatus('offline');
-          }
-        }, 700);
-
-        return () => clearTimeout(syncTimer);
-      }, [
-        isCloudHydrated,
-        folders,
-        quests,
-        dayNotes,
-        dailyDiaries,
-        heroNotes,
-        quokkaQnaList,
-        encryptedVaultBlob,
-        timelineItems
-      ]);
+        if (archive.vaultEpoch) handleLockSecretVault();
+      }, [archive.vaultEpoch]);
 
       const todayKey = useMemo(() => {
         const now = new Date();
@@ -1536,6 +1615,7 @@
       };
 
       const verifyAndOpenSecretVault = async (rawInput) => {
+        const epoch = store.getSnapshot().vaultEpoch;
         const normalizedInput = rawInput.normalize('NFC').replace(/\s+/g, '');
         if (!normalizedInput) return false;
         try {
@@ -1557,6 +1637,7 @@
             setLegacyPlainSecrets({ goals: [], memos: [] });
           }
 
+          if (epoch !== store.getSnapshot().vaultEpoch) return false;
           setSecretGoals(nextGoals);
           setSecretMemos(nextMemos);
           setActiveVaultKeyPass(normalizedInput);
@@ -1783,10 +1864,12 @@
             if (parsed.dailyDiaries && typeof parsed.dailyDiaries === 'object') setDailyDiaries(parsed.dailyDiaries);
             if (Array.isArray(parsed.heroNotes)) setHeroNotes(parsed.heroNotes);
             if (Array.isArray(parsed.quokkaQnaList)) setQuokkaQnaList(parsed.quokkaQnaList);
-            if (parsed.encryptedSecretVault) {
-              setEncryptedVaultBlob(parsed.encryptedSecretVault);
+            if (parsed.encryptedSecretVault || ('encryptedSecretVault' in parsed && !parsed.secretGoals && !parsed.secretMemos)) {
+              setLegacyPlainSecrets({ goals: [], memos: [] });
+              setEncryptedVaultBlob(parsed.encryptedSecretVault || null);
               handleLockSecretVault();
             } else if (Array.isArray(parsed.secretGoals) || Array.isArray(parsed.secretMemos)) {
+              setEncryptedVaultBlob(null);
               setLegacyPlainSecrets({
                 goals: Array.isArray(parsed.secretGoals) ? parsed.secretGoals : [],
                 memos: Array.isArray(parsed.secretMemos) ? parsed.secretMemos : []
@@ -2231,7 +2314,7 @@
                       setBackupNotice('');
                       setIsResetModalOpen(true);
                     }}
-                    title="Supabase 클라우드 실시간 동기화 상태 (클릭 시 설정 및 백업 확인)"
+                    aria-label="계정 동기화 및 백업" title="계정 동기화 및 백업"
                     className={`px-2.5 py-1 rounded-full border text-[10px] font-medium transition-all flex items-center gap-1.5 ${
                       isNightMode
                         ? 'border-[#F4DA6B]/30 bg-[#153970]/80 text-[#F9F3DF]/90 hover:border-[#F4DA6B]'
@@ -2248,13 +2331,7 @@
                       }`}
                     />
                     <span className="hidden sm:inline">
-                      {cloudSyncStatus === 'synced'
-                        ? 'Cloud Synced'
-                        : cloudSyncStatus === 'connecting'
-                        ? 'Syncing...'
-                        : cloudSyncStatus === 'setup_needed'
-                        ? 'DB Table Setup'
-                        : 'Local Mode'}
+                      {archive.cacheError ? '기기 저장 실패' : SYNC_LABELS[cloudSyncStatus]}
                     </span>
                   </button>
                   <button
@@ -3888,53 +3965,12 @@
               >
                 <h3 className="text-base font-bold text-[#111111]">클라우드 동기화 · 백업 및 초기화</h3>
                 <p className="text-xs text-[#666666] leading-relaxed">
-                  모든 기록은 현재 브라우저와 연결된 Supabase 클라우드에 자동 저장됩니다.
+                  기기 기록과 로그인한 계정의 기록은 따로 보관됩니다.
                 </p>
-
-                <div className="bg-white border border-black/10 rounded-2xl p-3.5 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold text-[#111111] flex items-center gap-1.5">
-                      <span
-                        className={`w-2 h-2 rounded-full ${
-                          cloudSyncStatus === 'synced'
-                            ? 'bg-emerald-500'
-                            : cloudSyncStatus === 'connecting'
-                            ? 'bg-amber-400'
-                            : 'bg-rose-500'
-                        }`}
-                      />
-                      <span>Supabase 연결 상태</span>
-                    </span>
-                    <span className="text-[11px] font-semibold text-[#28507A]">
-                      {cloudSyncStatus === 'synced'
-                        ? '✓ 실시간 동기화 완료'
-                        : cloudSyncStatus === 'connecting'
-                        ? '동기화 확인 중...'
-                        : cloudSyncStatus === 'setup_needed'
-                        ? '테이블 생성 필요'
-                        : '오프라인 (로컬 저장 중)'}
-                    </span>
-                  </div>
-
-                  {cloudSyncStatus === 'setup_needed' && (
-                    <div className="text-[11px] text-[#555555] space-y-1.5 pt-1 border-t border-black/5">
-                      <p className="leading-snug text-[#9E2A1C] font-medium">
-                        Supabase SQL Editor에서 아래 쿼리를 한 번 실행하면 모든 기기에서 동기화됩니다:
-                      </p>
-                      <pre className="bg-[#F4F2ED] p-2.5 rounded-xl text-[10px] font-mono overflow-x-auto text-[#111111] select-all">
-{`create table if not exists public.quokka_archives (
-  id text primary key,
-  payload jsonb not null,
-  updated_at timestamptz default now()
-);
-alter table public.quokka_archives enable row level security;
-drop policy if exists "Allow full access to quokka_archives" on public.quokka_archives;
-create policy "Allow full access to quokka_archives" on public.quokka_archives
-  for all using (true) with check (true);`}
-                      </pre>
-                    </div>
-                  )}
-                </div>
+                <CloudAccount user={user} store={store} status={cloudSyncStatus} />
+                {archive.cacheError && <p role="alert" className="text-xs text-red-700">
+                  브라우저에 저장하지 못했어요. 창을 닫기 전에 JSON 백업을 저장해 주세요.
+                </p>}
 
                 <div className="space-y-2 pb-3 border-b border-black/8">
                   <button
@@ -4907,7 +4943,7 @@ create policy "Allow full access to quokka_archives" on public.quokka_archives
     }
 
     const root = ReactDOM.createRoot(document.getElementById('root'));
-    root.render(<App />);
+    root.render(<ArchiveSession />);
   </script>
 </body>
 </html>
