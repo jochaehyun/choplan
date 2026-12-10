@@ -468,6 +468,22 @@
     .folder-strip .folder-chip[aria-pressed="true"] { color:#fff; background:#233844; border-color:#233844; }
     .night-theme .folder-chip { color:#edf0f5; border-color:#eddd963b; background:#193d69; }
     .night-theme .folder-chip[aria-pressed="true"] { color:#10294d; background:#f4da6b; border-color:#f4da6b; }
+    .planner-columns {
+      display:grid; grid-template-columns:minmax(0,1fr); gap:2rem; flex:1; align-content:start;
+      grid-template-areas:"board" "calendar" "diary" "plans";
+    }
+    .planner-column { display:contents; }
+    .planner-board { grid-area:board; }
+    .planner-calendar { grid-area:calendar; }
+    .planner-diary { grid-area:diary; }
+    .planner-column > .planning-cards { grid-area:plans; }
+    @media (min-width:1024px) {
+      .planner-columns { grid-template-columns:repeat(12,minmax(0,1fr)); grid-template-areas:none; column-gap:2.5rem; align-items:start; }
+      .planner-column { display:flex; flex-direction:column; min-width:0; }
+      .planner-column:first-child { grid-column:span 5; gap:1rem; }
+      .planner-column:last-child { grid-column:span 7; gap:2.5rem; }
+    }
+    .phone-main > .phone-section + .planning-cards { margin-top:16px; }
     .planning-cards, .plan-editor {
       --plan-ink:#263e4d; --plan-muted:#516978; --plan-line:#56768738;
       --plan-tint:#eaf3f5; --day-tint:#faf1e3; --plan-accent:#376779; --pill-bg:#d3e5e9;
@@ -1778,6 +1794,13 @@
           ))}
         </ul>
       );
+    }
+
+    function PlannerColumns({ board, calendar, diary, plans }) {
+      return <div className="planner-columns">
+        <div className="planner-column">{board}{diary}</div>
+        <div className="planner-column">{calendar}{plans}</div>
+      </div>;
     }
 
     function FolderTabs({ folders, quests, dateKey, selected, onSelect }) {
@@ -3852,9 +3875,8 @@
               }`}
             />
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 flex-1 items-start">
-              {/* LEFT COLUMN: 폴더 & 할 일 목록 */}
-              <section className="lg:col-span-5 min-w-0 flex flex-col space-y-5">
+            <PlannerColumns board={(
+              <section className="planner-board min-w-0 flex flex-col space-y-5 lg:space-y-3">
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <span
@@ -4159,8 +4181,8 @@
 
               </section>
 
-              {/* RIGHT COLUMN: 월간 캘린더 */}
-              <section className="lg:col-span-7 flex flex-col space-y-5">
+            )} calendar={(
+              <section className="planner-calendar min-w-0 flex flex-col space-y-5">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <span
@@ -4475,8 +4497,9 @@
                   })}
                 </div>
               </section>
-              <section className="lg:col-span-5 min-w-0">
-                <div className="space-y-2.5 pt-0.5">
+            )} diary={(
+              <section className="planner-diary min-w-0">
+                <div className="space-y-2.5 pt-0.5 lg:space-y-2 lg:pt-0">
                   <div className="flex items-center justify-between px-1">
                     <div>
                       <span
@@ -4518,7 +4541,7 @@
                   </div>
 
                   <div
-                    className={`rounded-[24px] p-4 transition-all shadow-[0_2px_10px_rgba(25,45,60,0.03)] ${
+                    className={`rounded-[24px] p-4 lg:py-3 transition-all shadow-[0_2px_10px_rgba(25,45,60,0.03)] ${
                       isNightMode
                         ? 'bg-[#FFFDF5]/95 focus-within:bg-white'
                         : 'bg-white/75 focus-within:bg-white'
@@ -4538,8 +4561,7 @@
                   </div>
                 </div>
               </section>
-              <div className="lg:col-span-7 min-w-0">{planningCards}</div>
-            </div>
+            )} plans={planningCards} />
           </div>
 
           )}
