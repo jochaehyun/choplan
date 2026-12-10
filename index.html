@@ -231,7 +231,7 @@
         radial-gradient(circle 11px at 73% 32%, var(--scene-top) 96%, transparent),
         radial-gradient(circle 12px at 66% 44%, #f8dc86 94%, transparent);
     }
-    .phone-planner {
+    .phone-planner, .desktop-agenda {
       --surface: var(--phone-day-surface);
       --nav-surface: #c6dbe6;
       --ink: #233d4b;
@@ -240,6 +240,8 @@
       --accent: #315769;
       --accent-ink: #fffdf8;
       --sky: #e0edf2;
+    }
+    .phone-planner {
       position: relative;
       z-index: 1;
       flex: 1;
@@ -250,7 +252,7 @@
       padding-bottom: calc(84px + env(safe-area-inset-bottom));
       overflow-wrap: anywhere;
     }
-    .night-theme .phone-planner {
+    .night-theme .phone-planner, .night-theme .desktop-agenda {
       --surface: #18375a;
       --nav-surface: var(--surface);
       --ink: #f6f2df;
@@ -299,6 +301,13 @@
     .phone-progress { font-size: 13px; }
     .phone-quokka > div > div { width: 152%; flex-shrink: 0; max-width: none; height: 110px; }
     .phone-section { margin-top: 22px; }
+    .desktop-agenda {
+      padding: 16px; border-radius: 22px; background: var(--sky); color: var(--ink);
+      border: 1px solid var(--line); overflow-wrap: anywhere; scroll-margin: 12px;
+    }
+    .desktop-agenda .phone-list { max-height: 18rem; overflow-y: auto; }
+    .calendar-day[data-selected=true] { outline: 2px solid #416c81; outline-offset: -2px; opacity: 1; }
+    .night-theme .calendar-day[data-selected=true] { outline-color: #f4da6b; }
     .phone-section h2 { font-size: 19px; font-weight: 750; letter-spacing: -.045em; }
     .phone-section h2 small { font-size: 13px; color: var(--muted); }
     .phone-section-head, .phone-month-head, .phone-month-controls, .phone-compose > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -1644,11 +1653,11 @@
       </button>;
     }
 
-    function MobileQuestList({ items, folders, onToggle, onAssign }) {
+    function AgendaQuestList({ items, folders, onToggle, onAssign, scrollTargets = false }) {
       return (
         <ul className="phone-list">
           {items.map(q => (
-            <li key={q.id} id={'quest-item-' + q.id} className="phone-quest">
+            <li key={q.id} id={scrollTargets ? 'quest-item-' + q.id : undefined} className="phone-quest">
               <button type="button" className="phone-check" aria-pressed={q.completed}
                 aria-label={q.title + (q.completed ? ' 완료 취소' : ' 완료')} onClick={() => onToggle(q.id)}>
                 <span aria-hidden="true">{q.completed ? '✓' : ''}</span>
@@ -1667,12 +1676,11 @@
 
     const PHONE_TABS = { today: '오늘', calendar: '달력', archive: '보관함' };
 
-    function MobilePlanner({ data, todayKey, isNightMode, themeOverride, syncButton, onAccount, onTheme,
+    function MobilePlanner({ data, todayKey, selectedDay, onSelectDay, isNightMode, themeOverride, syncButton, onAccount, onTheme,
       drawerOpen, onOpenWorkspace, onAdd,
       onToggle, onAssign, onDayDetail, onTimeline, onDiaries, onFullView, onLock }) {
       const { quests, folders, dailyDiaries, dayNotes } = data;
       const [tab, setTab] = useState('today');
-      const [selectedDay, setSelectedDay] = useState(todayKey);
       const [adding, setAdding] = useState(false);
       const [unassignedOpen, setUnassignedOpen] = useState(false);
       const [title, setTitle] = useState('');
@@ -1683,6 +1691,7 @@
       const weekday = date.toLocaleDateString('ko-KR', { weekday: 'long' });
       const agenda = quests.filter(q => q.assignedDate === day);
       const completed = quests.filter(q => q.completed);
+      const openQuests = tab === 'calendar' ? quests.filter(q => !q.completed) : [];
       const doneToday = agenda.filter(q => q.completed).length;
       const unassigned = quests.filter(q => !q.assignedDate && !q.completed);
       const daysWithRecords = useMemo(() => new Set([
@@ -1702,7 +1711,7 @@
       function moveMonth(delta) {
         const first = new Date(year, monthNumber - 1 + delta, 1);
         const last = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
-        setSelectedDay(toDateKey(first.getFullYear(), first.getMonth(), Math.min(dayNumber, last)));
+        onSelectDay(toDateKey(first.getFullYear(), first.getMonth(), Math.min(dayNumber, last)));
       }
 
       function submitQuest(event) {
@@ -1740,7 +1749,7 @@
                 <div className="phone-month-head">
                   <div><p className="phone-kicker">{year}년</p><h1>{monthNumber}월</h1></div>
                   <div className="phone-month-controls">
-                    <button type="button" onClick={() => setSelectedDay(todayKey)}>오늘로</button>
+                    <button type="button" onClick={() => onSelectDay(todayKey)}>오늘로</button>
                     <button type="button" aria-label="이전 달" onClick={() => moveMonth(-1)}>‹</button>
                     <button type="button" aria-label="다음 달" onClick={() => moveMonth(1)}>›</button>
                   </div>
@@ -1753,7 +1762,7 @@
                     const marked = daysWithRecords.has(key);
                     return <button type="button" key={key} aria-label={key + (marked ? ' 기록 있음' : '')}
                       aria-current={key === todayKey ? 'date' : undefined} aria-pressed={key === day}
-                      onClick={() => setSelectedDay(key)}>{n}{marked && <i aria-hidden="true" />}</button>;
+                      onClick={() => onSelectDay(key)}>{n}{marked && <i aria-hidden="true" />}</button>;
                   })}
                 </div>
               </section>
@@ -1776,9 +1785,14 @@
                   </div>
                 </form>}
                 {agenda.length
-                  ? <MobileQuestList items={agenda} {...listProps} />
+                  ? <AgendaQuestList items={agenda} {...listProps} scrollTargets />
                   : <p className="phone-empty">+ 할 일을 눌러 첫 퀘스트를 적어보세요.</p>}
               </section>
+              {tab === 'calendar' && <section className="phone-section" aria-label="전체 할 일">
+                <h2>전체 할 일 <small>{openQuests.length}</small></h2>
+                {openQuests.length ? <AgendaQuestList items={openQuests} {...listProps} />
+                  : <p className="phone-empty">남은 할 일이 없어요.</p>}
+              </section>}
               {tab === 'today' && <section className="phone-section">
                 <h2><button type="button" className="phone-disclosure" aria-expanded={unassignedOpen}
                   aria-controls="undated-quests" onClick={() => setUnassignedOpen(open => !open)}>
@@ -1786,7 +1800,7 @@
                 </button></h2>
                 <div id="undated-quests" className="phone-fold" data-open={unassignedOpen}
                   inert={unassignedOpen ? undefined : ''} aria-hidden={!unassignedOpen}>
-                  <div>{unassigned.length ? <MobileQuestList items={unassigned} {...listProps} />
+                  <div>{unassigned.length ? <AgendaQuestList items={unassigned} {...listProps} scrollTargets />
                     : <p className="phone-empty">날짜가 정해지지 않은 할 일이 없어요.</p>}</div>
                 </div>
               </section>}
@@ -1820,7 +1834,7 @@
               </div>
               <section className="phone-section">
                 <h2>완료한 할 일 <small>{completed.length}</small></h2>
-                {completed.length ? <MobileQuestList items={completed} {...listProps} />
+                {completed.length ? <AgendaQuestList items={completed} {...listProps} scrollTargets />
                   : <p className="phone-empty">완료한 퀘스트가 여기에 모여요.</p>}
               </section>
             </>}
@@ -1855,6 +1869,9 @@
       const [autoIsNight, setAutoIsNight] = useState(() => checkIsNightWindow());
 
       const [todayKey, setTodayKey] = useState(currentDayKey);
+      const [pickedDate, setPickedDate] = useState(null);
+      const agendaDate = pickedDate ?? todayKey;
+      const agendaPanel = useRef(null);
 
       useEffect(() => {
         let timer;
@@ -2120,6 +2137,23 @@
       }, [folders, quickQuestFolderId, selectedFolderId]);
 
       const calendarDays = useMemo(() => daysForMonth(viewDate.year, viewDate.month), [viewDate]);
+      const agendaQuests = quests.filter(q => q.assignedDate === agendaDate);
+
+      function selectPlannerDay(key) {
+        setPickedDate(key);
+        const [year, month] = key.split('-').map(Number);
+        if (viewDate.year !== year || viewDate.month !== month - 1) setViewDate({ year, month: month - 1 });
+      }
+
+      function showDayOnBoard(key) {
+        selectPlannerDay(key);
+        const panel = agendaPanel.current;
+        if (!panel) return;
+        const { top, bottom } = panel.getBoundingClientRect();
+        if (top < 0 || bottom > window.innerHeight) {
+          panel.scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' });
+        }
+      }
 
       const todayDiaryText = dailyDiaries[todayKey] || '';
 
@@ -2795,8 +2829,7 @@
       };
 
       const handleGoToday = () => {
-        const now = new Date();
-        setViewDate({ year: now.getFullYear(), month: now.getMonth() });
+        selectPlannerDay(todayKey);
       };
 
       const handleCreateFolder = (e) => {
@@ -2934,7 +2967,8 @@
           )}
 
           {phoneWidth && !fullPlanner ? (
-            <MobilePlanner data={archive.payload} todayKey={todayKey} isNightMode={isNightMode}
+            <MobilePlanner data={archive.payload} todayKey={todayKey} selectedDay={agendaDate}
+              onSelectDay={selectPlannerDay} isNightMode={isNightMode}
               syncButton={syncButton} onAccount={openAccount}
               themeOverride={themeOverride} onTheme={setThemeOverride}
               drawerOpen={isSecretDrawerOpen} onOpenWorkspace={openWorkspace}
@@ -3504,6 +3538,18 @@
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 flex-1 items-start">
               {/* LEFT COLUMN: 폴더 & 할 일 목록 */}
               <section className="lg:col-span-5 min-w-0 flex flex-col space-y-5">
+                <section className="desktop-agenda" ref={agendaPanel} aria-labelledby="agenda-heading">
+                  <div className="phone-section-head">
+                    <h2 id="agenda-heading" aria-live="polite" className="text-lg font-bold">
+                      {formatReadableDate(agendaDate)} 할 일
+                    </h2>
+                    <button type="button" className="phone-link text-sm shrink-0"
+                      onClick={() => setActiveDateModalKey(agendaDate)}>기록 열기 ›</button>
+                  </div>
+                  {agendaQuests.length
+                    ? <AgendaQuestList items={agendaQuests} folders={folders} onToggle={handleToggleQuestComplete} onAssign={openAssignPicker} />
+                    : <p className="phone-empty">이 날짜에 배정한 할 일이 없어요.</p>}
+                </section>
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <span
@@ -3518,7 +3564,7 @@
                         isNightMode ? 'text-[#F9F3DF]' : 'text-[#111111]'
                       }`}
                     >
-                      폴더 & 할 일 목록
+                      전체 할 일 · 폴더
                     </h2>
                   </div>
 
@@ -4065,14 +4111,15 @@
                       <div
                         key={dateKey}
                         onMouseEnter={() => handleCellMouseEnter(rowIdx, colIdx)}
-                        onClick={() => setActiveDateModalKey(dateKey)}
+                        data-selected={dateKey === agendaDate}
+                        onClick={() => showDayOnBoard(dateKey)}
                         onDragOver={(e) => {
                           e.preventDefault();
                           if (dragOverDateKey !== dateKey) setDragOverDateKey(dateKey);
                         }}
                         onDragLeave={() => setDragOverDateKey(null)}
                         onDrop={(e) => handleDropOnCell(e, dateKey)}
-                        className={`group rounded-[20px] p-1.5 sm:p-2 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer flex flex-col justify-between overflow-hidden ${
+                        className={`calendar-day group rounded-[20px] p-1.5 sm:p-2 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer flex flex-col justify-between overflow-hidden ${
                           isDragTarget
                             ? 'bg-[#FFF5D6] ring-2 ring-[#F4DA6B]'
                             : isHoveredCell
@@ -4094,7 +4141,8 @@
                       >
                         <div className="flex items-center justify-between mb-1 shrink-0">
                           <div className="flex items-center gap-1">
-                            <span
+                            <button type="button" aria-label={formatReadableDate(dateKey) + ' 할 일 보기'}
+                              aria-pressed={dateKey === agendaDate} aria-current={isToday ? 'date' : undefined}
                               className={`text-[11px] font-semibold w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${
                                 isNightMode
                                   ? isToday
@@ -4114,22 +4162,23 @@
                               }`}
                             >
                               {day}
-                            </span>
+                            </button>
                             {hasDiary && (
                               <span className="w-4 h-4 rounded-full bg-[#EFECE6] text-[#5E2C1A] flex items-center justify-center shrink-0 text-[9px]">
                                 ✒
                               </span>
                             )}
                           </div>
-                          <span
-                            className={`opacity-0 group-hover:opacity-100 transition-opacity w-5 h-5 rounded-full flex items-center justify-center shrink-0 text-xs ${
+                          <button type="button" aria-label={formatReadableDate(dateKey) + ' 일정·일기 열기'}
+                            onClick={e => { e.stopPropagation(); selectPlannerDay(dateKey); setActiveDateModalKey(dateKey); }}
+                            className={`opacity-65 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity w-6 h-6 rounded-full flex items-center justify-center shrink-0 text-xs ${
                               isNightMode
                                 ? 'bg-[#F4DA6B]/25 text-[#F4DA6B]'
                                 : 'bg-[#B9D1DF]/45 text-[#111111]'
                             }`}
                           >
                             +
-                          </span>
+                          </button>
                         </div>
 
                         <FadingCalendarScrollList>
@@ -4141,6 +4190,7 @@
                                 key={note.id}
                                 onClick={(e) => {
                                   e.stopPropagation();
+                                  selectPlannerDay(dateKey);
                                   handleToggleDayNote(dateKey, note.id);
                                 }}
                                 className={`px-1.5 py-0.5 rounded-lg text-[9px] leading-tight border flex items-center gap-1 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
@@ -4180,7 +4230,10 @@
                                   e.stopPropagation();
                                   handleDragStart(e, q.id);
                                 }}
-                                onClick={(e) => handleCalendarQuestSingleClick(e, q.id)}
+                                onClick={(e) => {
+                                  selectPlannerDay(dateKey);
+                                  handleCalendarQuestSingleClick(e, q.id);
+                                }}
                                 onDoubleClick={(e) => handleCalendarQuestDoubleClick(e, q.id)}
                                 className={`px-1.5 py-1 rounded-lg text-[9px] leading-tight border transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] select-none ${
                                   q.completed
