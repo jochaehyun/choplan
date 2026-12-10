@@ -13,9 +13,31 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.95.3/dist/umd/supabase.js"></script>
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
   <style>
-    @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
+    @font-face {
+      font-family: 'Gmarket Sans';
+      src: url('./gmarket-sans-light.woff2') format('woff2');
+      font-style: normal;
+      font-weight: 300;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Gmarket Sans';
+      src: url('./gmarket-sans-medium.woff2') format('woff2');
+      font-style: normal;
+      font-weight: 400 600;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Gmarket Sans';
+      src: url('./gmarket-sans-bold.woff2') format('woff2');
+      font-style: normal;
+      font-weight: 700;
+      font-display: swap;
+    }
     body {
-      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+      font-family: 'Gmarket Sans', -apple-system, BlinkMacSystemFont, 'Malgun Gothic', sans-serif;
+      font-weight: 500;
+      font-synthesis-weight: none;
       background-color: #B9D1DF;
       margin: 0;
       padding: 0;
@@ -178,7 +200,7 @@
       gap: 7px;
       color: var(--brand-ink);
       font-size: clamp(11px, 1.25vw, 14px);
-      font-weight: 750;
+      font-weight: 700;
       line-height: 1.2;
       letter-spacing: .09em;
     }
@@ -295,10 +317,10 @@
     }
     .phone-main { padding-top: 7px; }
     .phone-hero { padding: 20px; display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); align-items: center; min-height: 146px; }
-    .phone-kicker { font-size: 13px; color: var(--muted); font-weight: 650; }
-    .phone-planner h1 { font-size: clamp(30px, 8vw, 42px); line-height: 1.15; font-weight: 800; letter-spacing: -.065em; }
+    .phone-kicker { font-size: 13px; color: var(--muted); font-weight: 500; }
+    .phone-planner h1 { font-size: clamp(30px, 8vw, 42px); line-height: 1.15; font-weight: 700; letter-spacing: -.04em; }
     .phone-hero h1 { margin: 6px 0 8px; }
-    .phone-progress { font-size: 13px; }
+    .phone-progress { font-size: 13px; font-weight: 300; }
     .phone-quokka > div > div { width: 152%; flex-shrink: 0; max-width: none; height: 110px; }
     .phone-section { margin-top: 22px; }
     .desktop-agenda {
@@ -308,18 +330,18 @@
     .desktop-agenda .phone-list { max-height: 18rem; overflow-y: auto; }
     .calendar-day[data-selected=true] { outline: 2px solid #416c81; outline-offset: -2px; opacity: 1; }
     .night-theme .calendar-day[data-selected=true] { outline-color: #f4da6b; }
-    .phone-section h2 { font-size: 19px; font-weight: 750; letter-spacing: -.045em; }
-    .phone-section h2 small { font-size: 13px; color: var(--muted); }
+    .phone-section h2 { font-size: 19px; font-weight: 700; letter-spacing: -.025em; }
+    .phone-section h2 small { font-size: 13px; font-weight: 500; color: var(--muted); }
     .phone-section-head, .phone-month-head, .phone-month-controls, .phone-compose > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .phone-section-head { min-height: 44px; }
-    .phone-primary { min-height: 44px; padding: 0 17px; border-radius: 15px; background: var(--accent); color: var(--accent-ink); font-weight: 650 !important; }
+    .phone-primary { min-height: 44px; padding: 0 17px; border-radius: 15px; background: var(--accent); color: var(--accent-ink); font-weight: 500 !important; }
     .phone-primary:disabled { opacity: .55; }
-    .phone-link { color: var(--accent); min-height: 44px; font-weight: 650 !important; }
+    .phone-link { color: var(--accent); min-height: 44px; font-weight: 500 !important; }
     .phone-empty, .phone-note, .phone-diary { background: var(--surface); border: 1px solid var(--line); border-radius: 15px; padding: 16px; margin-top: 8px; font-size: 15px; }
     .phone-list, .phone-menu, .phone-calendar, .phone-diary, .phone-note, .phone-empty {
       box-shadow: 0 2px 6px rgba(24, 57, 86, .08);
     }
-    .phone-empty { color: var(--muted); }
+    .phone-empty { color: var(--muted); font-weight: 300; }
     .phone-diary { white-space: pre-wrap; }
     .phone-list, .phone-menu { margin-top: 8px; border: 1px solid var(--line); background: var(--surface); border-radius: 16px; padding: 0 12px; }
     .phone-quest { display: flex; align-items: center; gap: 6px; min-height: 58px; }
@@ -329,7 +351,7 @@
     .phone-check[aria-pressed=true] > span:first-child { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
     .phone-check[aria-pressed=true] strong { text-decoration: line-through; color: var(--muted); }
     .phone-quest-copy { display: grid; min-width: 0; }
-    .phone-quest-copy strong { font-size: 15px; font-weight: 650; }
+    .phone-quest-copy strong { font-size: 15px; font-weight: 500; }
     .phone-quest-copy small { font-size: 12px; color: var(--muted); }
     .phone-date-button, .phone-month-controls button { min-width: 44px; min-height: 44px; color: var(--accent); }
     .phone-date-button { flex-shrink: 0; font-size: 13px !important; }
@@ -346,7 +368,7 @@
     .phone-month-grid small { color: var(--muted); padding: 5px 0; }
     .phone-month-grid button { position: relative; border-radius: 14px; min-height: 44px; font-size: 16px; }
     .phone-month-grid button[aria-current=date] { box-shadow: inset 0 0 0 1px var(--accent); }
-    .phone-month-grid button[aria-pressed=true] { background: var(--accent); color: var(--accent-ink); }
+    .phone-month-grid button[aria-pressed=true] { font-weight: 700; background: var(--accent); color: var(--accent-ink); }
     .phone-month-grid i { position: absolute; bottom: 4px; left: calc(50% - 2px); border-radius: 50%; background: currentColor; width: 4px; height: 4px; }
     .phone-page-title { margin: 10px 0 18px; }
     .phone-menu button { width: 100%; min-height: 49px; text-align: left; display: flex; align-items: center; justify-content: space-between; }
@@ -357,8 +379,8 @@
     }
     .phone-theme-setting select { min-height: 44px; color: var(--accent); background: var(--surface); }
     .phone-nav { position: fixed; z-index: 20; bottom: 0; left: 0; right: 0; padding: 5px 12px calc(5px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--nav-surface); display: flex; justify-content: center; }
-    .phone-nav button { width: min(32%, 172px); min-height: 54px; font-size: 13px; font-weight: 600; color: var(--muted); display: grid; align-content: center; justify-items: center; gap: 3px; }
-    .phone-nav button[aria-current=page] { background: var(--sky); border-radius: 15px; color: var(--ink); }
+    .phone-nav button { width: min(32%, 172px); min-height: 54px; font-size: 13px; font-weight: 500; color: var(--muted); display: grid; align-content: center; justify-items: center; gap: 3px; }
+    .phone-nav button[aria-current=page] { font-weight: 700; background: var(--sky); border-radius: 15px; color: var(--ink); }
     .phone-nav-icon { width: 17px; height: 16px; border: 1.6px solid currentColor; border-radius: 4px; position: relative; }
     .icon-today::after { content: ''; display: block; width: 9px; height: 5px; margin: 3px auto; border-left: 1.8px solid; border-bottom: 1.8px solid; transform: rotate(-45deg); }
     .icon-calendar::before, .icon-archive::before { content: ''; position: absolute; left: 0; right: 0; top: 3px; border-top: 1.6px solid; }
@@ -407,7 +429,7 @@
     .compact-editor > summary {
       cursor: pointer; list-style: none; display: inline-flex; align-items: center; padding: 8px 16px;
       border: 1px solid #819eac85; border-radius: 999px; background: #d6e5ed;
-      color: #273e4a; font-size: 13px; font-weight: 650; transform-origin: left center;
+      color: #273e4a; font-size: 13px; font-weight: 500; transform-origin: left center;
       transition: background-color .2s, transform .2s;
     }
     .compact-editor > summary::-webkit-details-marker { display: none; }
@@ -427,7 +449,7 @@
     .board-page, .quiz-page { animation: archive-slide .3s cubic-bezier(.22,.75,.24,1); }
     .quiz-frame { width: 100%; padding: 6px; overflow: hidden; }
     .quiz-frame.is-moving { -webkit-mask-image: linear-gradient(90deg, transparent, black 10px, black calc(100% - 10px), transparent); mask-image: linear-gradient(90deg, transparent, black 10px, black calc(100% - 10px), transparent); }
-    .gate-success { padding: 12px 24px; border-radius: 22px; background: var(--gate-card, #e2edf2); font-weight: 750; }
+    .gate-success { padding: 12px 24px; border-radius: 22px; background: var(--gate-card, #e2edf2); font-weight: 700; }
     .night-theme .gate-success { --gate-card: #214373; }
     .gate-leaving { animation: gate-away .25s ease-in .53s both; }
     .home-enter { animation: archive-fade .3s ease-out; }
@@ -578,7 +600,7 @@
 
       return (
         <div
-          className={`min-h-screen w-full font-sans antialiased flex flex-col items-center justify-center p-4 sm:p-8 select-none transition-colors duration-700 relative overflow-hidden ${
+          className={`min-h-screen w-full antialiased flex flex-col items-center justify-center p-4 sm:p-8 select-none transition-colors duration-700 relative overflow-hidden ${
             isNightMode
               ? 'bg-[#0D2852] text-[#F9F3DF]'
               : 'bg-[#B9D1DF] text-[#111111]'
@@ -618,7 +640,7 @@
                     비밀 코드를 입력하세요
                   </h1>
                   <p
-                    className={`text-xs ${
+                    className={`text-xs font-light ${
                       isNightMode ? 'text-[#DCE7F7]/85' : 'text-[#1F2D38]/80'
                     }`}
                   >
@@ -695,7 +717,7 @@
                 >
                   <div className="space-y-1">
                     <span
-                      className={`text-[10px] font-mono ${
+                      className={`text-[10px] tabular-nums ${
                         isNightMode ? 'text-[#F4DA6B]/80' : 'text-[#7A8894]'
                       }`}
                     >
@@ -2948,7 +2970,7 @@
         onClick={showAccount ? openAccount : () => store.sync()} />;
       return (
         <div
-          className={`home-enter archive-backdrop min-h-screen w-full font-sans antialiased flex flex-col transition-colors duration-700 ${
+          className={`home-enter archive-backdrop min-h-screen w-full antialiased flex flex-col transition-colors duration-700 ${
             isNightMode
               ? 'text-[#F9F3DF] selection:bg-[#F4DA6B] selection:text-[#0D2852]'
               : 'text-[#111111] selection:bg-[#111111] selection:text-white'
@@ -3061,7 +3083,7 @@
                   </h1>
 
                   <p
-                    className={`text-xs sm:text-sm leading-relaxed max-w-lg ${
+                    className={`text-xs sm:text-sm font-light leading-relaxed max-w-lg ${
                       isNightMode ? 'text-[#DCE7F7]/90' : 'text-[#1F2D38]/85'
                     }`}
                   >
@@ -3553,7 +3575,7 @@
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <span
-                      className={`text-[11px] font-mono block ${
+                      className={`text-[11px] tabular-nums block ${
                         isNightMode ? 'text-[#F4DA6B]/75' : 'text-[#1F2D38]/65'
                       }`}
                     >
@@ -3913,7 +3935,7 @@
                   <div className="flex items-center justify-between px-1">
                     <div>
                       <span
-                        className={`text-[11px] font-mono block ${
+                        className={`text-[11px] tabular-nums block ${
                           isNightMode ? 'text-[#F4DA6B]/75' : 'text-[#1F2D38]/65'
                         }`}
                       >
@@ -3977,7 +3999,7 @@
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <span
-                      className={`text-[11px] font-mono block ${
+                      className={`text-[11px] tabular-nums block ${
                         isNightMode ? 'text-[#F4DA6B]/75' : 'text-[#1F2D38]/65'
                       }`}
                     >
@@ -4385,7 +4407,7 @@
               >
                 <div className="flex items-center justify-between border-b border-black/8 pb-3">
                   <div>
-                    <span className="text-[10px] font-mono text-[#888888]">DATE DETAIL</span>
+                    <span className="text-[10px] tabular-nums text-[#888888]">DATE DETAIL</span>
                     <h3 className="text-base font-bold text-[#111111]">
                       {formatReadableDate(activeDateModalKey)}
                     </h3>
@@ -4558,7 +4580,7 @@
                 >
                   <div className="flex items-start justify-between gap-2 border-b border-black/8 pb-3">
                     <div className="min-w-0">
-                      <span className="text-[10px] font-mono text-[#888888]">ASSIGN TO DATE</span>
+                      <span className="text-[10px] tabular-nums text-[#888888]">ASSIGN TO DATE</span>
                       <h3 className="text-sm font-bold text-[#111111] truncate mt-0.5">{targetQuest.title}</h3>
                     </div>
                     <button
@@ -4663,7 +4685,7 @@
                 onClick={(e) => e.stopPropagation()}
               >
                 <h3 className="text-base font-bold text-[#111111]">클라우드 동기화 · 백업 및 초기화</h3>
-                <p className="text-xs text-[#666666] leading-relaxed">
+                <p className="text-xs font-light text-[#666666] leading-relaxed">
                   기기 기록과 로그인한 계정의 기록은 따로 보관됩니다.
                 </p>
                 <CloudAccount user={user} store={store} status={cloudSyncStatus} realtimeStatus={archive.realtimeStatus} />
@@ -4740,7 +4762,7 @@
               >
                 <div className="flex items-center justify-between border-b border-black/8 pb-3 shrink-0">
                   <div>
-                    <span className="text-[10px] font-mono text-[#888888]">DAILY NOTE ARCHIVE</span>
+                    <span className="text-[10px] tabular-nums text-[#888888]">DAILY NOTE ARCHIVE</span>
                     <h3 className="text-base font-bold text-[#111111]">
                       저장된 일기 모아보기 ({savedDiaryEntries.length})
                     </h3>
@@ -4832,7 +4854,7 @@
                     </div>
                     <div>
                       <span
-                        className={`text-[10px] font-mono tracking-widest block ${
+                        className={`text-[10px] tabular-nums tracking-widest block ${
                           isNightMode ? 'text-[#F4DA6B]/85' : 'text-[#3B5263]'
                         }`}
                       >
@@ -5059,7 +5081,7 @@
                                 {idx + 1}
                               </div>
                               <span
-                                className={`mt-2.5 text-[10px] font-mono px-2.5 py-0.5 rounded-full ${
+                                className={`mt-2.5 text-[10px] tabular-nums px-2.5 py-0.5 rounded-full ${
                                   isNightMode
                                     ? 'bg-[#1B4684] text-[#F4DA6B]'
                                     : 'bg-[#EFECE6] text-[#5E2C1A]'
@@ -5101,7 +5123,7 @@
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div>
-                              <span className="text-[10px] font-mono opacity-70">
+                              <span className="text-[10px] tabular-nums opacity-70">
                                 {formatReadableDate(cachedTimelineItem.date)}
                               </span>
                               <h4 className="text-base font-bold mt-0.5">{cachedTimelineItem.title}</h4>
@@ -5183,7 +5205,7 @@
               <div className="space-y-4 flex-1 flex flex-col min-h-0">
                 <div className="flex items-center justify-between border-b border-black/8 pb-3.5 shrink-0">
                   <div>
-                    <span className="text-[10px] font-mono text-[#888888] tracking-widest">
+                    <span className="text-[10px] tabular-nums text-[#888888] tracking-widest">
                       {isSecretUnlocked ? 'AES-GCM ENCRYPTED VAULT' : 'SYSTEM · EMPTY NODE'}
                     </span>
                     <h3 className="text-base font-bold text-[#111111] flex items-center gap-1.5 mt-0.5">
@@ -5563,7 +5585,7 @@
                                       <div className="flex items-center justify-between gap-2">
                                         <div className="min-w-0 flex-1">
                                           <div className="flex items-center gap-1.5">
-                                            <span className="text-[10px] font-mono text-[#8A97A3] shrink-0">
+                                            <span className="text-[10px] tabular-nums text-[#8A97A3] shrink-0">
                                               {formatShortDate(memo.dateKey)}
                                             </span>
                                             <h4 className="text-xs font-bold text-[#111111] truncate">
