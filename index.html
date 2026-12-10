@@ -469,19 +469,19 @@
     .night-theme .folder-chip { color:#edf0f5; border-color:#eddd963b; background:#193d69; }
     .night-theme .folder-chip[aria-pressed="true"] { color:#10294d; background:#f4da6b; border-color:#f4da6b; }
     .planner-columns {
-      display:grid; grid-template-columns:minmax(0,1fr); gap:2rem; flex:1; align-content:start;
-      grid-template-areas:"board" "calendar" "diary" "plans";
+      display:grid; grid-template-columns:minmax(0,1fr); gap:2rem; flex:1; align-content:start; align-items:start;
     }
-    .planner-column { display:contents; }
-    .planner-board { grid-area:board; }
-    .planner-calendar { grid-area:calendar; }
-    .planner-diary { grid-area:diary; }
-    .planner-column > .planning-cards { grid-area:plans; }
+    .planner-column { display:flex; flex-direction:column; gap:2rem; min-width:0; }
+    .planner-column:first-child { gap:6px; }
     @media (min-width:1024px) {
-      .planner-columns { grid-template-columns:repeat(12,minmax(0,1fr)); grid-template-areas:none; column-gap:2.5rem; align-items:start; }
-      .planner-column { display:flex; flex-direction:column; min-width:0; }
-      .planner-column:first-child { grid-column:span 5; gap:1rem; }
+      .planner-columns { grid-template-columns:repeat(12,minmax(0,1fr)); column-gap:2.5rem; }
+      .planner-column:first-child { grid-column:span 5; }
       .planner-column:last-child { grid-column:span 7; gap:2.5rem; }
+    }
+    .diary-paper { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:.6rem; }
+    .diary-sticker {
+      width:clamp(40px,4vw,56px); height:auto; margin:0 3px 8px 0; pointer-events:none;
+      border:3px solid #fffaf1; border-radius:30%; transform:rotate(6deg); box-shadow:0 2px 4px #795c482a;
     }
     .phone-main > .phone-section + .planning-cards { margin-top:16px; }
     .planning-cards, .plan-editor {
@@ -497,7 +497,7 @@
       min-width:0; border-radius:23px; border:1px solid var(--plan-line); box-shadow:0 4px 18px #1e38480a; }
     .project-card { touch-action:pan-y pinch-zoom; }
     .countdown-card { background:var(--day-tint); }
-    .plan-card header,.plan-editor header,.plan-meta,.steps-toggle,.project-title,.countdown-dates li,.project-pages,.plan-editor footer {
+    .plan-card header,.plan-editor header,.plan-meta,.steps-toggle,.project-title,.project-pages,.plan-editor footer {
       display:flex; align-items:center; justify-content:space-between; gap:8px;
     }
     .plan-card h3,.plan-editor h2 { font-weight:700; font-size:1.05rem; }
@@ -520,21 +520,37 @@
     .steps-toggle { font-size:.8rem; width:100%; padding:8px 2px; }
     .steps-toggle[aria-expanded=true] > span:last-child { transform:rotate(180deg); }
     .plan-steps,.countdown-dates { max-height:13rem; overflow:auto; margin:5px 0 0; }
-    .plan-steps li,.countdown-dates li { border-top:1px solid var(--plan-line); padding:7px 0; }
+    .plan-steps li { border-top:1px solid var(--plan-line); padding:7px 0; }
     .plan-steps label,.plan-day-list label { display:flex; align-items:center; gap:9px; cursor:pointer; }
     .plan-steps label,.countdown-dates button,.plan-day-list { font-size:.82rem; }
     .plan-steps small,.countdown-dates small { display:block; margin-bottom:2px; }
-    .countdown-dates button { text-align:left; line-height:1.45; }
+    .countdown-dates { display:grid; gap:6px; margin-top:10px; padding:2px; }
+    .countdown-dates button {
+      display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:8px;
+      width:100%; min-height:45px; padding:7px 9px; text-align:left; line-height:1.4;
+      border:1px solid var(--plan-line); border-inline-start:4px solid var(--day-color);
+      border-radius:14px; background:var(--day-tint);
+      background:color-mix(in srgb,var(--day-color) 15%,var(--day-tint));
+    }
+    .countdown-dates button:hover { border-color:var(--day-color); }
+    .countdown-heart { color:var(--day-color); font-size:1rem; -webkit-text-stroke:.6px #69505470; }
+    .countdown-dates time { display:block; font-size:.69rem; color:var(--plan-muted); }
+    .countdown-dates .day-badge { border-radius:99px; padding:4px 7px; color:#2f2834;
+      background:#fff7ec; background:color-mix(in srgb,var(--day-color) 33%,white); }
     .plan-day-list { padding:8px 10px; border-radius:12px; background:#88b1c025; }
     .plan-day-list li + li { margin-top:5px; }
-    .plan-step-edit label,.countdown-dates li > div { min-width:0; }
+    .plan-step-edit label { min-width:0; }
     .plan-empty { padding:16px 0 8px; line-height:1.65; }
     .project-pages { justify-content:center; margin-top:8px; }
     .project-pages button { padding:2px 11px; font-size:1.1rem; }
     .project-pages button:disabled { opacity:.3; }
     .calendar-plan { color:#204259; background:#d4e9ed; border-radius:6px; font-size:9px; padding:2px 5px;
       overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-    .calendar-plan[data-label="디데이"],.calendar-plan[data-label="마감"] { color:#563e23; background:#f5e4c2; }
+    .calendar-plan[data-label="마감"] { color:#563e23; background:#f5e4c2; }
+    .calendar-plan[data-label="디데이"] { color:#302935; border-inline-start:3px solid var(--day-color);
+      background:#f7e4ec; background:color-mix(in srgb,var(--day-color) 26%,white); }
+    .plan-day-list .personal-day::before { content:""; display:inline-block; width:.65rem; height:.65rem;
+      margin-inline-end:6px; border:1px solid #83798066; border-radius:50%; background:var(--day-color); }
     .calendar-plan[data-done="true"] { text-decoration:line-through; }
     .plan-editor { margin:auto; box-sizing:border-box; width:min(94vw,460px); max-height:85dvh; overflow:auto;
       color:var(--plan-ink); background:var(--plan-tint); border:1px solid var(--plan-line); border-radius:22px; padding:22px; z-index:80; }
@@ -543,6 +559,12 @@
     .plan-editor label,.plan-editor legend { font-size:.8rem; font-weight:500; }
     .plan-editor input { display:block; box-sizing:border-box; width:100%; min-width:0; background:#fff; color:#192e39;
       border:1px solid #a4b7c2; border-radius:9px; padding:7px 9px; margin-top:4px; font-size:1rem; }
+    .day-colors { display:flex; flex-wrap:wrap; gap:5px; align-items:center; }
+    .day-colors button { display:grid; place-items:center; width:32px; height:32px; min-height:32px; border-radius:50%;
+      border:1px solid #46323d45; color:#282d38; background:var(--day-color); }
+    .day-colors button[aria-pressed="true"] { outline:2px solid var(--plan-ink); outline-offset:1px; }
+    .day-colors label { display:inline-flex; align-items:center; gap:5px; margin-inline-start:3px; cursor:pointer; }
+    .day-colors input[type="color"] { width:30px; height:30px; padding:2px; margin:0; cursor:pointer; }
     .plan-editor legend { margin-bottom:5px; }
     .plan-step-edit { display:grid; grid-template-columns:minmax(0,1fr) minmax(8rem,.85fr) auto; gap:7px; align-items:end; }
     .plan-step-edit button { padding:7px; }
@@ -1825,11 +1847,18 @@
       const time = Date.parse(value + 'T00:00:00Z');
       return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === value;
     }
+    const DAY_COLORS = [
+      ['딸기 우유', '#efa4b4'], ['살구', '#f5b78c'], ['버터', '#ebcf76'],
+      ['민트', '#8bcab2'], ['소다', '#93bcdf'], ['라일락', '#b9a4db']
+    ];
+    function dayColor(value) {
+      return typeof value === 'string' && /^#[a-f0-9]{6}$/i.test(value) ? value.toLowerCase() : DAY_COLORS[0][1];
+    }
     function readPlans(value, withSteps) {
       if (!Array.isArray(value)) return [];
       const named = item => typeof item?.id === 'string' && typeof item.title === 'string' && item.title.trim();
-      return value.filter(item => named(item) && isPlanDate(item.date)).map(({ id, title, date, steps }) => {
-        if (!withSteps) return { id, title, date };
+      return value.filter(item => named(item) && isPlanDate(item.date)).map(({ id, title, date, steps, color }) => {
+        if (!withSteps) return { id, title, date, color: dayColor(color) };
         return { id, title, date, steps: (Array.isArray(steps) ? steps : []).filter(named).map(step => ({
           id: step.id, title: step.title, date: isPlanDate(step.date) ? step.date : '', done: step.done === true
         })) };
@@ -1849,7 +1878,7 @@
         p.steps.forEach(s => add(s.date, { key: p.id + '-' + s.id, label: '단계',
           title: s.title, project: p.title, projectId: p.id, stepId: s.id, done: s.done }));
       });
-      countdowns.forEach(d => add(d.date, { key: 'day-' + d.id, title: d.title, label: '디데이' }));
+      countdowns.forEach(d => add(d.date, { key: 'day-' + d.id, title: d.title, label: '디데이', color: d.color }));
       return byDay;
     }
     function PlanDayList({ entries, onToggle }) {
@@ -1858,7 +1887,8 @@
         <li key={entry.key}>{entry.stepId
           ? <label><input type="checkbox" checked={entry.done} onChange={() => onToggle(entry.projectId, entry.stepId)} />
               <span>{entry.project} · {entry.done ? <s>{entry.title}</s> : entry.title}</span></label>
-          : <span>{entry.label} · {entry.title}</span>}</li>)}</ul>;
+          : <span className={entry.color ? 'personal-day' : undefined}
+              style={entry.color ? { '--day-color': entry.color } : undefined}>{entry.label} · {entry.title}</span>}</li>)}</ul>;
     }
 
     function PlanEditor({ kind, item, today, onSave, onDelete, onClose }) {
@@ -1868,6 +1898,7 @@
       const [title, setTitle] = useState(item?.title || '');
       const [date, setDate] = useState(item?.date || today);
       const [steps, setSteps] = useState(item?.steps || []);
+      const [color, setColor] = useState(() => dayColor(item?.color));
       useEffect(() => {
         const el = dialog.current;
         el.showModal();
@@ -1881,6 +1912,7 @@
         if (!title.trim() || !isPlanDate(date)) return;
         const result = { id: item?.id || crypto.randomUUID(), title: title.trim(), date };
         if (isProject) result.steps = steps.filter(s => s.title.trim()).map(s => ({ ...s, title: s.title.trim() }));
+        else result.color = color;
         onSave(result);
       }
       return <dialog ref={dialog} className="plan-editor" aria-labelledby="plan-editor-title"
@@ -1896,6 +1928,15 @@
             onChange={e => setTitle(e.target.value)} /></label>
           <label>{isProject ? '프로젝트 마감일' : '기준 날짜'}<input type="date" required value={date}
             onChange={e => setDate(e.target.value)} /></label>
+          {!isProject && <fieldset><legend>디데이 색상</legend>
+            <div className="day-colors">
+              {DAY_COLORS.map(([name, hex]) => <button key={hex} type="button" title={name} aria-label={name}
+                aria-pressed={color === hex} style={{ '--day-color': hex }} onClick={() => setColor(hex)}>
+                {color === hex && <span aria-hidden="true">✓</span>}
+              </button>)}
+              <label><input type="color" value={color} onChange={e => setColor(dayColor(e.target.value))} />직접 선택</label>
+            </div>
+          </fieldset>}
           {isProject && <fieldset><legend>단계별 세부계획</legend>
             {steps.map((step, i) => <div className="plan-step-edit" key={step.id}>
               <label>{i + 1}단계<input aria-label={(i + 1) + '단계 이름'} required value={step.title}
@@ -1924,7 +1965,7 @@
       const index = Math.max(0, projects.findIndex(p => p.id === selected));
       const project = projects[index];
       const complete = project?.steps.filter(s => s.done).length || 0;
-      const dates = [...countdowns.map(d => ({ ...d, personal: true })), ...projects].sort((a, b) =>
+      const dates = [...countdowns].sort((a, b) =>
         (a.date < today) !== (b.date < today) ? (a.date < today ? 1 : -1) :
         (a.date < today ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date)));
       function page(delta) {
@@ -1980,12 +2021,13 @@
         <section className="plan-card countdown-card" aria-label="디데이">
           <header><h3>디데이</h3><button type="button" className="plan-action" aria-label="디데이 추가"
             onClick={() => setEditor({ kind:'countdown' })}>+ 추가</button></header>
-          {dates.length ? <ul className="countdown-dates">{dates.map(d => <li key={(d.personal ? 'day-' : 'due-') + d.id}>
-            <div><small>{d.personal ? '직접 등록' : '프로젝트 마감'} · {d.date.slice(5).replace('-', '/')}</small>
-              {d.personal ? <button type="button" aria-label={d.title + ' 수정'} onClick={() => setEditor({kind:'countdown', item:d})}>{d.title}</button> :
-                <button type="button" aria-label={d.title + ' 프로젝트 보기'} onClick={() => setSelected(d.id)}>{d.title}</button>}</div>
-            <strong className="day-badge">{dayCount(d.date, today)}</strong></li>)}</ul> :
-            <p className="plan-empty">시험이나 기념일을 등록해 보세요.</p>}
+          {dates.length ? <ul className="countdown-dates">{dates.map(d => <li key={d.id} style={{ '--day-color': d.color }}>
+            <button type="button" aria-label={d.title + ' 수정'} onClick={() => setEditor({kind:'countdown', item:d})}>
+              <span className="countdown-heart" aria-hidden="true">♥</span>
+              <span><time dateTime={d.date}>{d.date.replaceAll('-', '.')}</time>{d.title}</span>
+              <strong className="day-badge">{dayCount(d.date, today)}</strong>
+            </button></li>)}</ul> :
+            <p className="plan-empty">크리스마스나 기념일처럼 기다리는 날을 담아보세요.</p>}
         </section>
         {editor && <PlanEditor {...editor} today={today} onClose={() => setEditor(null)} onSave={save} onDelete={id => {
           const update = editor.kind === 'project' ? setProjects : setCountdowns;
@@ -4393,6 +4435,7 @@
                         <FadingCalendarScrollList>
                           {(planCalendar[dateKey] || []).map(entry => <div key={entry.key}
                             className="calendar-plan" data-label={entry.label} data-done={entry.done}
+                            style={entry.color ? { '--day-color': entry.color } : undefined}
                             title={[entry.project, entry.title].filter(Boolean).join(' · ')}>
                             {entry.label} · {entry.title}
                           </div>)}
@@ -4547,13 +4590,17 @@
                         : 'bg-white/75 focus-within:bg-white'
                     }`}
                   >
-                    <textarea
-                      rows={3}
-                      value={todayDiaryText}
-                      onChange={(e) => handleDiaryChange(todayKey, e.target.value)}
-                      placeholder="오늘의 기분이나 작은 메모를 짧게 남겨보세요..."
-                      className="w-full bg-transparent text-xs sm:text-[13px] text-[#111111] placeholder-[#7A8894] leading-relaxed resize-none focus:outline-none"
-                    />
+                    <div className="diary-paper">
+                      <textarea
+                        rows={4}
+                        aria-label="오늘의 짧은 일기"
+                        value={todayDiaryText}
+                        onChange={(e) => handleDiaryChange(todayKey, e.target.value)}
+                        placeholder="오늘의 기분이나 작은 메모를 짧게 남겨보세요..."
+                        className="w-full bg-transparent text-xs sm:text-[13px] text-[#111111] placeholder-[#7A8894] leading-relaxed resize-none focus:outline-none"
+                      />
+                      <img className="diary-sticker" src="./apple-touch-icon.png" alt="" width="56" height="56" />
+                    </div>
                     <div className="flex items-center justify-between pt-2 border-t border-black/5 text-[10px] text-[#7A8894]">
                       <span>✒ 자동 저장됨</span>
                       <span>{todayDiaryText.length}자</span>
