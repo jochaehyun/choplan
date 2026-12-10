@@ -459,6 +459,88 @@
       .phone-fold, .phone-disclosure::after, .compact-editor > summary, .phone-compose-toggle { transition: none; }
       .compact-editor > summary:hover, .phone-compose-toggle:hover { transform: none; }
     }
+    .folder-strip .folder-chip {
+      display:inline-flex; align-items:center; gap:.35rem; flex:none; white-space:nowrap;
+      padding:.45rem .7rem; border-radius:99px; border:1px solid #263c4a30;
+      font-size:.75rem; line-height:1.35; color:#253845; background:#f0f5f7da;
+    }
+    .folder-chip small { opacity:.75 }
+    .folder-strip .folder-chip[aria-pressed="true"] { color:#fff; background:#233844; border-color:#233844; }
+    .night-theme .folder-chip { color:#edf0f5; border-color:#eddd963b; background:#193d69; }
+    .night-theme .folder-chip[aria-pressed="true"] { color:#10294d; background:#f4da6b; border-color:#f4da6b; }
+    .planning-cards, .plan-editor {
+      --plan-ink:#263e4d; --plan-muted:#516978; --plan-line:#56768738;
+      --plan-tint:#eaf3f5; --day-tint:#faf1e3; --plan-accent:#376779; --pill-bg:#d3e5e9;
+    }
+    .night-theme :is(.planning-cards,.plan-editor) {
+      --plan-ink:#faf0da; --plan-muted:#c6d3e0; --plan-line:#d1dde32b;
+      --plan-tint:#193959; --day-tint:#393d48; --plan-accent:#f0d388; --pill-bg:#254764;
+    }
+    .planning-cards { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); gap:14px; align-items:start; min-width:0; }
+    .plan-card { color:var(--plan-ink); padding:clamp(15px,1.6vw,23px); background:var(--plan-tint);
+      min-width:0; border-radius:23px; border:1px solid var(--plan-line); box-shadow:0 4px 18px #1e38480a; }
+    .project-card { touch-action:pan-y pinch-zoom; }
+    .countdown-card { background:var(--day-tint); }
+    .plan-card header,.plan-editor header,.plan-meta,.steps-toggle,.project-title,.countdown-dates li,.project-pages,.plan-editor footer {
+      display:flex; align-items:center; justify-content:space-between; gap:8px;
+    }
+    .plan-card h3,.plan-editor h2 { font-weight:700; font-size:1.05rem; }
+    .plan-card :is(h4,p),.countdown-dates button,.plan-steps label { overflow-wrap:anywhere; }
+    .plan-action,.plan-editor header button,.project-pages button {
+      border-radius:99px; padding:6px 10px; font-size:.75rem; font-weight:500; border:1px solid var(--plan-line); }
+    .plan-action:hover,.project-pages button:enabled:hover { background:var(--pill-bg); }
+    .project-title { margin:17px 0 4px; align-items:baseline; }
+    .project-title h4 { font-size:1rem; font-weight:700; }
+    .day-badge { font-size:.78rem; font-weight:700; white-space:nowrap; }
+    .project-title .day-badge { background:var(--pill-bg); border-radius:99px; padding:4px 8px; }
+    .plan-meta,.plan-steps small,.countdown-dates small,.plan-empty,.steps-toggle small,.project-pages span {
+      color:var(--plan-muted); font-size:.73rem; }
+    .plan-meta button { text-decoration:underline; text-underline-offset:3px; padding:4px; }
+    .plan-card progress { display:block; width:100%; height:5px; margin:12px 0 6px; border:0; border-radius:9px;
+      overflow:hidden; appearance:none; background:var(--plan-line); color:var(--plan-accent); }
+    .plan-card progress::-webkit-progress-bar { background:var(--plan-line); }
+    .plan-card progress::-webkit-progress-value { background:var(--plan-accent); }
+    .plan-card progress::-moz-progress-bar { background:var(--plan-accent); }
+    .steps-toggle { font-size:.8rem; width:100%; padding:8px 2px; }
+    .steps-toggle[aria-expanded=true] > span:last-child { transform:rotate(180deg); }
+    .plan-steps,.countdown-dates { max-height:13rem; overflow:auto; margin:5px 0 0; }
+    .plan-steps li,.countdown-dates li { border-top:1px solid var(--plan-line); padding:7px 0; }
+    .plan-steps label,.plan-day-list label { display:flex; align-items:center; gap:9px; cursor:pointer; }
+    .plan-steps label,.countdown-dates button,.plan-day-list { font-size:.82rem; }
+    .plan-steps small,.countdown-dates small { display:block; margin-bottom:2px; }
+    .countdown-dates button { text-align:left; line-height:1.45; }
+    .plan-day-list { padding:8px 10px; border-radius:12px; background:#88b1c025; }
+    .plan-day-list li + li { margin-top:5px; }
+    .plan-step-edit label,.countdown-dates li > div { min-width:0; }
+    .plan-empty { padding:16px 0 8px; line-height:1.65; }
+    .project-pages { justify-content:center; margin-top:8px; }
+    .project-pages button { padding:2px 11px; font-size:1.1rem; }
+    .project-pages button:disabled { opacity:.3; }
+    .calendar-plan { color:#204259; background:#d4e9ed; border-radius:6px; font-size:9px; padding:2px 5px;
+      overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .calendar-plan[data-label="디데이"],.calendar-plan[data-label="마감"] { color:#563e23; background:#f5e4c2; }
+    .calendar-plan[data-done="true"] { text-decoration:line-through; }
+    .plan-editor { margin:auto; box-sizing:border-box; width:min(94vw,460px); max-height:85dvh; overflow:auto;
+      color:var(--plan-ink); background:var(--plan-tint); border:1px solid var(--plan-line); border-radius:22px; padding:22px; z-index:80; }
+    .plan-editor::backdrop { background:#15273589; }
+    .plan-editor form,.plan-editor fieldset { display:grid; gap:12px; min-width:0; }
+    .plan-editor label,.plan-editor legend { font-size:.8rem; font-weight:500; }
+    .plan-editor input { display:block; box-sizing:border-box; width:100%; min-width:0; background:#fff; color:#192e39;
+      border:1px solid #a4b7c2; border-radius:9px; padding:7px 9px; margin-top:4px; font-size:1rem; }
+    .plan-editor legend { margin-bottom:5px; }
+    .plan-step-edit { display:grid; grid-template-columns:minmax(0,1fr) minmax(8rem,.85fr) auto; gap:7px; align-items:end; }
+    .plan-step-edit button { padding:7px; }
+    .plan-editor footer { justify-content:flex-end; margin-top:4px; }
+    .plan-save,.plan-delete { padding:8px 16px; border-radius:99px; font-size:.83rem; }
+    .plan-save { background:var(--plan-ink); color:var(--plan-tint); }
+    .plan-save:disabled { opacity:.45; }
+    .plan-delete { margin-right:auto; border:1px solid var(--plan-line); }
+    @media(max-width:620px) {
+      .planning-cards { grid-template-columns:1fr; gap:12px; }
+      .phone-section .folder-strip { margin:7px 0 10px; }
+      .phone-section .folder-chip { min-height:38px; }
+      .plan-card button { min-height:36px; }
+    }
   </style>
 </head>
 <body>
@@ -1208,6 +1290,8 @@
         heroNotes: Array.isArray(data?.heroNotes) ? data.heroNotes : [],
         quokkaQnaList: Array.isArray(data?.quokkaQnaList) ? data.quokkaQnaList : [],
         encryptedSecretVault: data?.encryptedSecretVault ?? null,
+        projects: readPlans(data?.projects, true),
+        countdowns: readPlans(data?.countdowns, false),
         timelineItems: Array.isArray(data?.timelineItems) ? data.timelineItems : DEFAULT_TIMELINE_ITEMS
       };
     }
@@ -1696,9 +1780,201 @@
       );
     }
 
+    function FolderTabs({ folders, quests, dateKey, selected, onSelect }) {
+      function chip(id, label, count, description) {
+        return <button key={id} type="button" className="folder-chip" aria-pressed={selected === id}
+          title={description} onClick={() => onSelect(id)}>{label}{count != null && <small>{count}</small>}</button>;
+      }
+      const open = quests.filter(q => !q.completed);
+      const [, month, day] = dateKey.split('-').map(Number);
+      return <div className="folder-strip" role="group" aria-label="할 일 폴더">
+        {chip('ALL', '전체', open.length)}
+        {chip('DATE', month + '월 ' + day + '일', null, dateKey + ' 할 일')}
+        <EdgeScroll horizontal selected={selected}>
+          {folders.map(f => chip(f.id, f.name, open.filter(q => q.folderId === f.id).length))}
+          {chip('COMPLETED', '완료 보관함', quests.length - open.length)}
+        </EdgeScroll>
+      </div>;
+    }
+
+    function isPlanDate(value) {
+      if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+      const time = Date.parse(value + 'T00:00:00Z');
+      return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === value;
+    }
+    function readPlans(value, withSteps) {
+      if (!Array.isArray(value)) return [];
+      const named = item => typeof item?.id === 'string' && typeof item.title === 'string' && item.title.trim();
+      return value.filter(item => named(item) && isPlanDate(item.date)).map(({ id, title, date, steps }) => {
+        if (!withSteps) return { id, title, date };
+        return { id, title, date, steps: (Array.isArray(steps) ? steps : []).filter(named).map(step => ({
+          id: step.id, title: step.title, date: isPlanDate(step.date) ? step.date : '', done: step.done === true
+        })) };
+      });
+    }
+    function dayCount(date, today) {
+      const days = (Date.parse(date + 'T00:00:00Z') - Date.parse(today + 'T00:00:00Z')) / 86400000;
+      return days === 0 ? 'D-Day' : days > 0 ? 'D-' + days : 'D+' + Math.abs(days);
+    }
+    function makePlanCalendar(projects, countdowns) {
+      const byDay = {};
+      function add(date, entry) {
+        if (date) (byDay[date] ||= []).push(entry);
+      }
+      projects.forEach(p => {
+        add(p.date, { key: 'due-' + p.id, label: '마감', title: p.title });
+        p.steps.forEach(s => add(s.date, { key: p.id + '-' + s.id, label: '단계',
+          title: s.title, project: p.title, projectId: p.id, stepId: s.id, done: s.done }));
+      });
+      countdowns.forEach(d => add(d.date, { key: 'day-' + d.id, title: d.title, label: '디데이' }));
+      return byDay;
+    }
+    function PlanDayList({ entries, onToggle }) {
+      if (!entries?.length) return null;
+      return <ul className="plan-day-list" aria-label="프로젝트와 디데이">{entries.map(entry =>
+        <li key={entry.key}>{entry.stepId
+          ? <label><input type="checkbox" checked={entry.done} onChange={() => onToggle(entry.projectId, entry.stepId)} />
+              <span>{entry.project} · {entry.done ? <s>{entry.title}</s> : entry.title}</span></label>
+          : <span>{entry.label} · {entry.title}</span>}</li>)}</ul>;
+    }
+
+    function PlanEditor({ kind, item, today, onSave, onDelete, onClose }) {
+      const isProject = kind === 'project';
+      const label = isProject ? '프로젝트' : '디데이';
+      const dialog = useRef(null);
+      const [title, setTitle] = useState(item?.title || '');
+      const [date, setDate] = useState(item?.date || today);
+      const [steps, setSteps] = useState(item?.steps || []);
+      useEffect(() => {
+        const el = dialog.current;
+        el.showModal();
+        return () => el.close();
+      }, []);
+      function patch(id, change) {
+        setSteps(prev => prev.map(step => step.id === id ? { ...step, ...change } : step));
+      }
+      function submit(e) {
+        e.preventDefault();
+        if (!title.trim() || !isPlanDate(date)) return;
+        const result = { id: item?.id || crypto.randomUUID(), title: title.trim(), date };
+        if (isProject) result.steps = steps.filter(s => s.title.trim()).map(s => ({ ...s, title: s.title.trim() }));
+        onSave(result);
+      }
+      return <dialog ref={dialog} className="plan-editor" aria-labelledby="plan-editor-title"
+        onCancel={onClose} onClick={e => { if (e.target === dialog.current) {
+          const r = dialog.current.getBoundingClientRect();
+          if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) onClose();
+        } }}>
+        <form onSubmit={submit}>
+          <header><h2 id="plan-editor-title">{label} {item ? '수정' : '추가'}</h2>
+            <button type="button" aria-label="닫기" onClick={onClose}>×</button></header>
+          <label>{label} 이름<input autoFocus required value={title}
+            placeholder={isProject ? '예: 겨울 여행 준비' : '예: 기말시험, 우리 기념일'}
+            onChange={e => setTitle(e.target.value)} /></label>
+          <label>{isProject ? '프로젝트 마감일' : '기준 날짜'}<input type="date" required value={date}
+            onChange={e => setDate(e.target.value)} /></label>
+          {isProject && <fieldset><legend>단계별 세부계획</legend>
+            {steps.map((step, i) => <div className="plan-step-edit" key={step.id}>
+              <label>{i + 1}단계<input aria-label={(i + 1) + '단계 이름'} required value={step.title}
+                onChange={e => patch(step.id, { title: e.target.value })} /></label>
+              <label>날짜<input type="date" aria-label={(i + 1) + '단계 날짜'} value={step.date}
+                onChange={e => patch(step.id, { date: e.target.value })} /></label>
+              <button type="button" aria-label={(i + 1) + '단계 삭제'}
+                onClick={() => setSteps(prev => prev.filter(s => s.id !== step.id))}>×</button>
+            </div>)}
+            <button type="button" className="plan-action" onClick={() => setSteps(prev => [...prev,
+              { id: crypto.randomUUID(), title: '', date: '', done: false }])}>+ 단계 추가</button>
+          </fieldset>}
+          <footer>{item && <button type="button" className="plan-delete" onClick={() => {
+            if (window.confirm('‘' + item.title + '’' + (isProject ? ' 프로젝트와 세부계획을' : ' 디데이를') + ' 삭제할까요?')) onDelete(item.id);
+          }}>삭제</button>}
+          <button className="plan-save" disabled={!title.trim() || steps.some(s => !s.title.trim())}>저장</button></footer>
+        </form>
+      </dialog>;
+    }
+
+    function PlanningCards({ projects, setProjects, countdowns, setCountdowns, today, onToggle }) {
+      const [selected, setSelected] = useState(null);
+      const [expanded, setExpanded] = useState(null);
+      const [editor, setEditor] = useState(null);
+      const touch = useRef(null);
+      const index = Math.max(0, projects.findIndex(p => p.id === selected));
+      const project = projects[index];
+      const complete = project?.steps.filter(s => s.done).length || 0;
+      const dates = [...countdowns.map(d => ({ ...d, personal: true })), ...projects].sort((a, b) =>
+        (a.date < today) !== (b.date < today) ? (a.date < today ? 1 : -1) :
+        (a.date < today ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date)));
+      function page(delta) {
+        const target = projects[index + delta];
+        if (target) setSelected(target.id);
+      }
+      function save(value) {
+        const isProject = editor.kind === 'project';
+        const update = isProject ? setProjects : setCountdowns;
+        update(prev => {
+          if (!editor.item) return [...prev, value];
+          return prev.map(old => {
+            if (old.id !== value.id) return old;
+            if (!isProject) return value;
+            return { ...value, steps: value.steps.map(s => ({ ...s, done: old.steps.find(x => x.id === s.id)?.done ?? s.done })) };
+          });
+        });
+        if (isProject) setSelected(value.id);
+        setEditor(null);
+      }
+      return <div className="planning-cards">
+        <section className="plan-card project-card" aria-label="프로젝트"
+          onTouchStart={e => { touch.current = [e.touches[0].clientX, e.touches[0].clientY]; }}
+          onTouchCancel={() => { touch.current = null; }}
+          onTouchEnd={e => {
+            if (!touch.current) return;
+            const dx = e.changedTouches[0].clientX - touch.current[0];
+            const dy = e.changedTouches[0].clientY - touch.current[1];
+            touch.current = null;
+            if (Math.abs(dx) > 55 && Math.abs(dx) > 1.5 * Math.abs(dy)) page(dx < 0 ? 1 : -1);
+          }}>
+          <header><h3>프로젝트</h3><button type="button" className="plan-action" aria-label="프로젝트 추가"
+            onClick={() => setEditor({ kind: 'project' })}>+ 추가</button></header>
+          {project ? <div key={project.id} className="project-page">
+            <div className="project-title"><h4>{project.title}</h4><strong className="day-badge">{dayCount(project.date, today)}</strong></div>
+            <div className="plan-meta"><span>마감 {project.date.replaceAll('-', '.')}</span>
+              <button type="button" onClick={() => setEditor({kind:'project', item:project})}>수정</button></div>
+            <progress aria-label="세부계획 완료율" max={project.steps.length || 1} value={complete} />
+            <button type="button" className="steps-toggle" aria-expanded={expanded === project.id}
+              onClick={() => setExpanded(expanded === project.id ? null : project.id)}>
+              <span>세부계획 <small>{complete} / {project.steps.length}</small></span><span aria-hidden="true">⌄</span></button>
+            {expanded === project.id && (project.steps.length ? <ol className="plan-steps">{project.steps.map((s, i) =>
+              <li key={s.id}><label><input type="checkbox" checked={s.done} onChange={() => onToggle(project.id, s.id)} />
+                <span><small>{i + 1}단계{s.date && ' · ' + s.date.slice(5).replace('-', '/')}</small>
+                  {s.done ? <s>{s.title}</s> : s.title}</span></label></li>)}</ol> :
+              <p className="plan-empty">수정에서 첫 단계를 추가하세요.</p>)}
+          </div> : <p className="plan-empty">프로젝트를 추가하고 첫 단계를 정해보세요.</p>}
+          {projects.length > 1 && <nav className="project-pages" aria-label="프로젝트 페이지">
+            <button type="button" disabled={index === 0} aria-label="이전 프로젝트" onClick={() => page(-1)}>‹</button>
+            <span aria-live="polite">{index + 1} / {projects.length}</span>
+            <button type="button" disabled={index === projects.length - 1} aria-label="다음 프로젝트" onClick={() => page(1)}>›</button></nav>}
+        </section>
+        <section className="plan-card countdown-card" aria-label="디데이">
+          <header><h3>디데이</h3><button type="button" className="plan-action" aria-label="디데이 추가"
+            onClick={() => setEditor({ kind:'countdown' })}>+ 추가</button></header>
+          {dates.length ? <ul className="countdown-dates">{dates.map(d => <li key={(d.personal ? 'day-' : 'due-') + d.id}>
+            <div><small>{d.personal ? '직접 등록' : '프로젝트 마감'} · {d.date.slice(5).replace('-', '/')}</small>
+              {d.personal ? <button type="button" aria-label={d.title + ' 수정'} onClick={() => setEditor({kind:'countdown', item:d})}>{d.title}</button> :
+                <button type="button" aria-label={d.title + ' 프로젝트 보기'} onClick={() => setSelected(d.id)}>{d.title}</button>}</div>
+            <strong className="day-badge">{dayCount(d.date, today)}</strong></li>)}</ul> :
+            <p className="plan-empty">시험이나 기념일을 등록해 보세요.</p>}
+        </section>
+        {editor && <PlanEditor {...editor} today={today} onClose={() => setEditor(null)} onSave={save} onDelete={id => {
+          const update = editor.kind === 'project' ? setProjects : setCountdowns;
+          update(prev => prev.filter(item => item.id !== id)); setEditor(null);
+        }} />}
+      </div>;
+    }
+
     const PHONE_TABS = { today: '오늘', calendar: '달력', archive: '보관함' };
 
     function MobilePlanner({ data, todayKey, selectedDay, onSelectDay, isNightMode, themeOverride, syncButton, onAccount, onTheme,
+      folderTabs, folderSelection, boardItems, planCalendar, planningCards, onPlanToggle,
       drawerOpen, onOpenWorkspace, onAdd,
       onToggle, onAssign, onDayDetail, onTimeline, onDiaries, onFullView, onLock }) {
       const { quests, folders, dailyDiaries, dayNotes } = data;
@@ -1713,18 +1989,23 @@
       const weekday = date.toLocaleDateString('ko-KR', { weekday: 'long' });
       const agenda = quests.filter(q => q.assignedDate === day);
       const completed = quests.filter(q => q.completed);
-      const openQuests = tab === 'calendar' ? quests.filter(q => !q.completed) : [];
+      const isCalendar = tab === 'calendar';
+      const items = isCalendar ? boardItems : agenda;
+      const planEntries = !isCalendar || folderSelection === 'DATE' ? planCalendar[day] : null;
+      const boardFolder = isCalendar ? folders.find(f => f.id === folderSelection) : null;
       const doneToday = agenda.filter(q => q.completed).length;
       const unassigned = quests.filter(q => !q.assignedDate && !q.completed);
       const daysWithRecords = useMemo(() => new Set([
         ...quests.map(q => q.assignedDate).filter(Boolean),
+        ...Object.keys(planCalendar),
         ...Object.keys(dayNotes).filter(k => dayNotes[k]?.length),
         ...Object.keys(dailyDiaries).filter(k => dailyDiaries[k]?.trim())
-      ]), [quests, dayNotes, dailyDiaries]);
+      ]), [quests, dayNotes, dailyDiaries, planCalendar]);
       const validFolder = folders.some(f => f.id === folderId) ? folderId : folders[0]?.id;
       const listProps = { folders, onToggle, onAssign };
 
       function selectTab(next) {
+        if (next === 'calendar') onSelectDay(selectedDay);
         setTab(next);
         setAdding(false);
         window.scrollTo(0, 0);
@@ -1739,7 +2020,7 @@
       function submitQuest(event) {
         event.preventDefault();
         if (!title.trim()) return;
-        onAdd(title.trim(), '', validFolder, day);
+        onAdd(title.trim(), '', boardFolder?.id || validFolder, !isCalendar || folderSelection === 'DATE' ? day : null);
         setTitle('');
         setAdding(false);
       }
@@ -1792,29 +2073,25 @@
             {tab !== 'archive' && <>
               <section className="phone-section">
                 <div className="phone-section-head">
-                  <h2>{tab === 'today' ? '오늘 할 일' : monthNumber + '월 ' + dayNumber + '일 할 일'}</h2>
-                  <button type="button" className="phone-primary phone-compose-toggle" aria-expanded={adding}
-                    onClick={() => setAdding(v => !v)}>{adding ? '닫기' : '+ 할 일'}</button>
+                  <h2>{tab === 'today' ? '오늘 할 일' : '전체 할 일 · 폴더'}</h2>
+                  {(!isCalendar || folderSelection !== 'COMPLETED') && <button type="button" className="phone-primary phone-compose-toggle" aria-expanded={adding}
+                    onClick={() => setAdding(v => !v)}>{adding ? '닫기' : '+ 할 일'}</button>}
                 </div>
-                {adding && <form className="phone-compose" onSubmit={submitQuest}>
+                {isCalendar && folderTabs}
+                {adding && (!isCalendar || folderSelection !== 'COMPLETED') && <form className="phone-compose" onSubmit={submitQuest}>
                   <input autoFocus aria-label="할 일 제목" value={title} required placeholder="어떤 일을 할까요?"
                     onChange={e => setTitle(e.target.value)} />
                   <div>
-                    <select aria-label="할 일 폴더" value={validFolder || ''} onChange={e => setFolderId(e.target.value)}>
+                    <select aria-label="할 일 폴더" disabled={Boolean(boardFolder)} value={boardFolder?.id || validFolder || ''} onChange={e => setFolderId(e.target.value)}>
                       {folders.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
                     </select>
                     <button type="submit" className="phone-primary" disabled={!title.trim()}>추가</button>
                   </div>
                 </form>}
-                {agenda.length
-                  ? <AgendaQuestList items={agenda} {...listProps} scrollTargets />
-                  : <p className="phone-empty">+ 할 일을 눌러 첫 퀘스트를 적어보세요.</p>}
+                <PlanDayList entries={planEntries} onToggle={onPlanToggle} />
+                {items.length ? <AgendaQuestList items={items} {...listProps} scrollTargets />
+                  : !planEntries?.length && <p className="phone-empty">표시할 할 일이 없어요.</p>}
               </section>
-              {tab === 'calendar' && <section className="phone-section" aria-label="전체 할 일">
-                <h2>전체 할 일 <small>{openQuests.length}</small></h2>
-                {openQuests.length ? <AgendaQuestList items={openQuests} {...listProps} />
-                  : <p className="phone-empty">남은 할 일이 없어요.</p>}
-              </section>}
               {tab === 'today' && <section className="phone-section">
                 <h2><button type="button" className="phone-disclosure" aria-expanded={unassignedOpen}
                   aria-controls="undated-quests" onClick={() => setUnassignedOpen(open => !open)}>
@@ -1837,6 +2114,7 @@
                 {dailyDiaries[day] && <p className="phone-diary">{dailyDiaries[day]}</p>}
                 {!dayRecords.length && !dailyDiaries[day] && <p className="phone-empty">아직 작성한 기록이 없어요.</p>}
               </section>
+              {isCalendar && planningCards}
             </>}
             {tab === 'archive' && <>
               <h1 className="phone-page-title">보관함</h1>
@@ -1940,6 +2218,13 @@
       const [heroNotes, setHeroNotes] = store.field('heroNotes');
       const [quokkaQnaList, setQuokkaQnaList] = store.field('quokkaQnaList');
       const [timelineItems, setTimelineItems] = store.field('timelineItems');
+      const [projects, setProjects] = store.field('projects');
+      const [countdowns, setCountdowns] = store.field('countdowns');
+      const planCalendar = useMemo(() => makePlanCalendar(projects, countdowns), [projects, countdowns]);
+      function togglePlanStep(projectId, stepId) {
+        setProjects(prev => prev.map(p => p.id !== projectId ? p : { ...p,
+          steps: p.steps.map(s => s.id === stepId ? { ...s, done: !s.done } : s) }));
+      }
       const [encryptedVaultBlob, setEncryptedVaultBlob] = store.field('encryptedSecretVault');
       const [secretGoals, setSecretGoals] = useState([]);
       const [secretMemos, setSecretMemos] = useState([]);
@@ -2019,7 +2304,7 @@
       function switchFolder(id) {
         folderExit.current?.cancel();
         if (id === selectedFolderId) return;
-        const ids = ['ALL', ...folders.map(folder => folder.id), 'COMPLETED'];
+        const ids = ['ALL', 'DATE', ...folders.map(folder => folder.id), 'COMPLETED'];
         const direction = ids.indexOf(id) < ids.indexOf(selectedFolderId) ? -1 : 1;
         folderDirection.current = direction;
         const panel = boardWindow.current;
@@ -2150,7 +2435,7 @@
           setQuickQuestFolderId(folders[0].id);
         }
         if (
-          selectedFolderId !== 'ALL' &&
+          selectedFolderId !== 'ALL' && selectedFolderId !== 'DATE' &&
           selectedFolderId !== 'COMPLETED' &&
           !folders.some((f) => f.id === selectedFolderId)
         ) {
@@ -2159,9 +2444,9 @@
       }, [folders, quickQuestFolderId, selectedFolderId]);
 
       const calendarDays = useMemo(() => daysForMonth(viewDate.year, viewDate.month), [viewDate]);
-      const agendaQuests = quests.filter(q => q.assignedDate === agendaDate);
 
       function selectPlannerDay(key) {
+        switchFolder('DATE');
         setPickedDate(key);
         const [year, month] = key.split('-').map(Number);
         if (viewDate.year !== year || viewDate.month !== month - 1) setViewDate({ year, month: month - 1 });
@@ -2199,12 +2484,13 @@
 
       const visibleQuests = useMemo(() => {
         const filtered = quests.filter((q) => {
+          if (selectedFolderId === 'DATE') return q.assignedDate === agendaDate;
           if (selectedFolderId === 'COMPLETED') {
             return q.completed;
           }
           if (q.completed) return false;
           if (selectedFolderId !== 'ALL' && q.folderId !== selectedFolderId) return false;
-          if (hideAssigned && q.assignedDate !== null) return false;
+          if (hideAssigned && (!phoneWidth || fullPlanner) && q.assignedDate !== null) return false;
           return true;
         });
 
@@ -2216,15 +2502,10 @@
           if (!a.assignedDate && b.assignedDate) return 1;
           return 0;
         });
-      }, [quests, selectedFolderId, hideAssigned]);
+      }, [quests, selectedFolderId, hideAssigned, agendaDate, phoneWidth, fullPlanner]);
 
       const completedQuestsCount = useMemo(
         () => quests.filter((q) => q.completed).length,
-        [quests]
-      );
-
-      const activeQuestsCount = useMemo(
-        () => quests.filter((q) => !q.completed).length,
         [quests]
       );
 
@@ -2487,10 +2768,10 @@
         e.preventDefault();
         if (!quickQuestTitle.trim()) return;
         const targetFolderId =
-          selectedFolderId !== 'ALL' && selectedFolderId !== 'COMPLETED'
+          folders.some(f => f.id === selectedFolderId)
             ? selectedFolderId
             : quickQuestFolderId || folders[0]?.id;
-        addQuest(quickQuestTitle.trim(), quickQuestQuota.trim(), targetFolderId, null);
+        addQuest(quickQuestTitle.trim(), quickQuestQuota.trim(), targetFolderId, selectedFolderId === 'DATE' ? agendaDate : null);
         setQuickQuestTitle('');
         setQuickQuestQuota('');
         e.currentTarget.closest('details').open = false;
@@ -2540,7 +2821,7 @@
       const handleExportBackup = () => {
         try {
           const payload = {
-            version: 3,
+            version: 4,
             exportedAt: new Date().toISOString(),
             folders,
             quests,
@@ -2548,6 +2829,7 @@
             dailyDiaries,
             heroNotes,
             quokkaQnaList,
+            projects, countdowns,
             encryptedSecretVault: encryptedVaultBlob,
             timelineItems
           };
@@ -2591,6 +2873,8 @@
               });
               handleLockSecretVault();
             }
+            if (Array.isArray(parsed.projects)) setProjects(readPlans(parsed.projects, true));
+            if (Array.isArray(parsed.countdowns)) setCountdowns(readPlans(parsed.countdowns, false));
             if (Array.isArray(parsed.timelineItems)) setTimelineItems(parsed.timelineItems);
             setBackupNotice('백업 데이터를 성공적으로 불러왔어요!');
           } catch (err) {
@@ -2760,7 +3044,7 @@
 
       const handleAcceptRecommendation = (rec) => {
         const targetFolderId =
-          selectedFolderId !== 'ALL' && selectedFolderId !== 'COMPLETED'
+          folders.some(f => f.id === selectedFolderId)
             ? selectedFolderId
             : folders[0]?.id || 'folder-daily';
         if (selectedFolderId === 'COMPLETED') setSelectedFolderId('ALL');
@@ -2928,6 +3212,8 @@
       };
 
       const handleClearAllToBlank = () => {
+        setProjects([]);
+        setCountdowns([]);
         setFolders([{ id: 'folder-default', name: '기본 폴더', color: 'sand' }]);
         setQuests([]);
         setDayNotes({});
@@ -2936,6 +3222,8 @@
       };
 
       const handleResetToSample = () => {
+        setProjects([]);
+        setCountdowns([]);
         setFolders(DEFAULT_FOLDERS);
         setQuests(DEFAULT_QUESTS);
         setDayNotes({});
@@ -2963,6 +3251,11 @@
         setBackupNotice('');
         setIsResetModalOpen(true);
       }
+      const planningCards = <PlanningCards projects={projects} setProjects={setProjects}
+        countdowns={countdowns} setCountdowns={setCountdowns} today={todayKey} onToggle={togglePlanStep} />;
+      const folderTabs = <FolderTabs folders={folders} quests={quests} dateKey={agendaDate}
+        selected={selectedFolderId} onSelect={switchFolder} />;
+      const activePlanEntries = selectedFolderId === 'DATE' ? planCalendar[agendaDate] : null;
       const showAccount = !user || cloudSyncStatus === 'conflict';
       const syncButton = <SyncStatusButton status={cloudSyncStatus}
         label={archive.cacheError ? '기기 저장 실패' : SYNC_LABELS[cloudSyncStatus]}
@@ -2990,6 +3283,8 @@
 
           {phoneWidth && !fullPlanner ? (
             <MobilePlanner data={archive.payload} todayKey={todayKey} selectedDay={agendaDate}
+              folderTabs={folderTabs} folderSelection={selectedFolderId} boardItems={visibleQuests}
+              planCalendar={planCalendar} onPlanToggle={togglePlanStep} planningCards={planningCards}
               onSelectDay={selectPlannerDay} isNightMode={isNightMode}
               syncButton={syncButton} onAccount={openAccount}
               themeOverride={themeOverride} onTheme={setThemeOverride}
@@ -3560,18 +3855,6 @@
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 flex-1 items-start">
               {/* LEFT COLUMN: 폴더 & 할 일 목록 */}
               <section className="lg:col-span-5 min-w-0 flex flex-col space-y-5">
-                <section className="desktop-agenda" ref={agendaPanel} aria-labelledby="agenda-heading">
-                  <div className="phone-section-head">
-                    <h2 id="agenda-heading" aria-live="polite" className="text-lg font-bold">
-                      {formatReadableDate(agendaDate)} 할 일
-                    </h2>
-                    <button type="button" className="phone-link text-sm shrink-0"
-                      onClick={() => setActiveDateModalKey(agendaDate)}>기록 열기 ›</button>
-                  </div>
-                  {agendaQuests.length
-                    ? <AgendaQuestList items={agendaQuests} folders={folders} onToggle={handleToggleQuestComplete} onAssign={openAssignPicker} />
-                    : <p className="phone-empty">이 날짜에 배정한 할 일이 없어요.</p>}
-                </section>
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <span
@@ -3602,61 +3885,7 @@
                   </button>
                 </div>
 
-                <div className="folder-strip" role="group" aria-label="할 일 폴더">
-                  <button
-                    aria-pressed={selectedFolderId === 'ALL'} onClick={() => switchFolder('ALL')}
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-all shrink-0 border ${
-                      isNightMode
-                        ? selectedFolderId === 'ALL'
-                          ? 'bg-[#F4DA6B] text-[#0D2852] border-[#F4DA6B] font-bold'
-                          : 'bg-[#16396E] text-[#F9F3DF] border-[#F4DA6B]/25 hover:bg-[#1E4A8C]'
-                        : selectedFolderId === 'ALL'
-                        ? 'bg-[#111111] text-white border-[#111111]'
-                        : 'bg-white/75 text-[#111111] border-[#111111]/15 hover:bg-white'
-                    }`}
-                  >
-                    전체 ({activeQuestsCount})
-                  </button>
-                  <EdgeScroll horizontal selected={selectedFolderId}>
-                    {folders.map((folder) => {
-                      const count = quests.filter((q) => !q.completed && q.folderId === folder.id).length;
-                      const isSelected = selectedFolderId === folder.id;
-                      return (
-                        <button
-                          key={folder.id}
-                          aria-pressed={isSelected} onClick={() => switchFolder(folder.id)}
-                          className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-all shrink-0 border flex items-center gap-1.5 ${
-                            isNightMode
-                              ? isSelected
-                                ? 'bg-[#F4DA6B] text-[#0D2852] border-[#F4DA6B] font-bold'
-                                : 'bg-[#16396E] text-[#F9F3DF] border-[#F4DA6B]/25 hover:bg-[#1E4A8C]'
-                              : isSelected
-                              ? 'bg-[#111111] text-white border-[#111111]'
-                              : 'bg-white/75 text-[#111111] border-[#111111]/15 hover:bg-white'
-                          }`}
-                        >
-                          <span>{folder.name}</span>
-                          <span className="opacity-60 text-[11px]">{count}</span>
-                        </button>
-                      );
-                    })}
-                    <button
-                      aria-pressed={selectedFolderId === 'COMPLETED'} onClick={() => switchFolder('COMPLETED')}
-                      className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-all shrink-0 border flex items-center gap-1.5 ${
-                        isNightMode
-                          ? selectedFolderId === 'COMPLETED'
-                            ? 'bg-[#F4DA6B] text-[#0D2852] border-[#F4DA6B] font-bold'
-                            : 'bg-[#16396E] text-[#F9F3DF] border-[#F4DA6B]/25 hover:bg-[#1E4A8C]'
-                          : selectedFolderId === 'COMPLETED'
-                          ? 'bg-[#111111] text-white border-[#111111]'
-                          : 'bg-white/75 text-[#111111] border-[#111111]/15 hover:bg-white'
-                      }`}
-                    >
-                      <span>✓ 완료한 일</span>
-                      <span className="opacity-60 text-[11px]">{completedQuestsCount}</span>
-                    </button>
-                  </EdgeScroll>
-                </div>
+                <div ref={agendaPanel}>{folderTabs}</div>
 
                 {selectedFolderId !== 'COMPLETED' && (
                   <details className="compact-editor board-editor">
@@ -3688,7 +3917,7 @@
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2">
-                        {selectedFolderId === 'ALL' && (
+                        {(selectedFolderId === 'ALL' || selectedFolderId === 'DATE') && (
                           <select
                             value={quickQuestFolderId}
                             onChange={(e) => setQuickQuestFolderId(e.target.value)}
@@ -3721,9 +3950,11 @@
                   <span className="font-medium">
                     {selectedFolderId === 'COMPLETED'
                       ? `완료 보관함 (${visibleQuests.length})`
+                      : selectedFolderId === 'DATE' ? formatReadableDate(agendaDate) + ' 할 일'
                       : `Items (${visibleQuests.length}) · 가까운 날짜 순`}
                   </span>
-                  {selectedFolderId !== 'COMPLETED' && (
+                  {selectedFolderId === 'DATE' && <button type="button" onClick={() => setActiveDateModalKey(agendaDate)}>기록 열기 ›</button>}
+                  {selectedFolderId !== 'DATE' && selectedFolderId !== 'COMPLETED' && (
                     <label
                       className={`flex items-center gap-1.5 cursor-pointer select-none ${
                         isNightMode ? 'hover:text-[#F4DA6B]' : 'hover:text-[#111111]'
@@ -3743,7 +3974,8 @@
                 <div className="board-window" ref={boardWindow}>
                   <div key={selectedFolderId} className="board-page" style={{ '--slide-from': (folderDirection.current * 26) + 'px' }}>
                   <EdgeScroll>
-                  {visibleQuests.length === 0 ? (
+                  <PlanDayList entries={activePlanEntries} onToggle={togglePlanStep} />
+                  {visibleQuests.length === 0 && !activePlanEntries?.length ? (
                     <div className="bg-white/75 rounded-[26px] p-8 text-center space-y-2">
                       <CupQuokkaAccent />
                       <p className="text-sm font-semibold text-[#111111]">
@@ -3925,73 +4157,6 @@
                   </div>
                 </div>
 
-                <hr
-                  className={`border-0 border-t w-full ${
-                    isNightMode ? 'border-[#F4DA6B]/20' : 'border-white/60'
-                  }`}
-                />
-
-                <div className="space-y-2.5 pt-0.5">
-                  <div className="flex items-center justify-between px-1">
-                    <div>
-                      <span
-                        className={`text-[11px] tabular-nums block ${
-                          isNightMode ? 'text-[#F4DA6B]/75' : 'text-[#1F2D38]/65'
-                        }`}
-                      >
-                        /03 · DAILY NOTE
-                      </span>
-                      <h3
-                        className={`text-base font-bold tracking-tight mt-0.5 ${
-                          isNightMode ? 'text-[#F9F3DF]' : 'text-[#111111]'
-                        }`}
-                      >
-                        오늘의 짧은 일기
-                      </h3>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        onClick={() => setIsDiaryArchiveOpen(true)}
-                        className={`px-3 py-1 rounded-full text-[11px] font-medium transition-colors ${
-                          isNightMode
-                            ? 'bg-[#16396E] text-[#F4DA6B] border border-[#F4DA6B]/25 hover:bg-[#F4DA6B] hover:text-[#0D2852]'
-                            : 'bg-white/80 hover:bg-[#111111] hover:text-white text-[#111111]'
-                        }`}
-                      >
-                        기록 모아보기 ({savedDiaryEntries.length})
-                      </button>
-                      <span
-                        className={`px-3 py-1 rounded-full text-[11px] font-medium ${
-                          isNightMode
-                            ? 'bg-[#16396E] text-[#DCE7F7]/85'
-                            : 'bg-white/65 text-[#1F2D38]/80'
-                        }`}
-                      >
-                        {formatShortDate(todayKey)}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div
-                    className={`rounded-[24px] p-4 transition-all shadow-[0_2px_10px_rgba(25,45,60,0.03)] ${
-                      isNightMode
-                        ? 'bg-[#FFFDF5]/95 focus-within:bg-white'
-                        : 'bg-white/75 focus-within:bg-white'
-                    }`}
-                  >
-                    <textarea
-                      rows={3}
-                      value={todayDiaryText}
-                      onChange={(e) => handleDiaryChange(todayKey, e.target.value)}
-                      placeholder="오늘의 기분이나 작은 메모를 짧게 남겨보세요..."
-                      className="w-full bg-transparent text-xs sm:text-[13px] text-[#111111] placeholder-[#7A8894] leading-relaxed resize-none focus:outline-none"
-                    />
-                    <div className="flex items-center justify-between pt-2 border-t border-black/5 text-[10px] text-[#7A8894]">
-                      <span>✒ 자동 저장됨</span>
-                      <span>{todayDiaryText.length}자</span>
-                    </div>
-                  </div>
-                </div>
               </section>
 
               {/* RIGHT COLUMN: 월간 캘린더 */}
@@ -4204,6 +4369,11 @@
                         </div>
 
                         <FadingCalendarScrollList>
+                          {(planCalendar[dateKey] || []).map(entry => <div key={entry.key}
+                            className="calendar-plan" data-label={entry.label} data-done={entry.done}
+                            title={[entry.project, entry.title].filter(Boolean).join(' · ')}>
+                            {entry.label} · {entry.title}
+                          </div>)}
                           {cellNotes.map((note) => {
                             const compactNote =
                               note.text.length > 3 ? `${note.text.slice(0, 3)}...` : note.text;
@@ -4305,6 +4475,70 @@
                   })}
                 </div>
               </section>
+              <section className="lg:col-span-5 min-w-0">
+                <div className="space-y-2.5 pt-0.5">
+                  <div className="flex items-center justify-between px-1">
+                    <div>
+                      <span
+                        className={`text-[11px] tabular-nums block ${
+                          isNightMode ? 'text-[#F4DA6B]/75' : 'text-[#1F2D38]/65'
+                        }`}
+                      >
+                        /03 · DAILY NOTE
+                      </span>
+                      <h3
+                        className={`text-base font-bold tracking-tight mt-0.5 ${
+                          isNightMode ? 'text-[#F9F3DF]' : 'text-[#111111]'
+                        }`}
+                      >
+                        오늘의 짧은 일기
+                      </h3>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        onClick={() => setIsDiaryArchiveOpen(true)}
+                        className={`px-3 py-1 rounded-full text-[11px] font-medium transition-colors ${
+                          isNightMode
+                            ? 'bg-[#16396E] text-[#F4DA6B] border border-[#F4DA6B]/25 hover:bg-[#F4DA6B] hover:text-[#0D2852]'
+                            : 'bg-white/80 hover:bg-[#111111] hover:text-white text-[#111111]'
+                        }`}
+                      >
+                        기록 모아보기 ({savedDiaryEntries.length})
+                      </button>
+                      <span
+                        className={`px-3 py-1 rounded-full text-[11px] font-medium ${
+                          isNightMode
+                            ? 'bg-[#16396E] text-[#DCE7F7]/85'
+                            : 'bg-white/65 text-[#1F2D38]/80'
+                        }`}
+                      >
+                        {formatShortDate(todayKey)}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div
+                    className={`rounded-[24px] p-4 transition-all shadow-[0_2px_10px_rgba(25,45,60,0.03)] ${
+                      isNightMode
+                        ? 'bg-[#FFFDF5]/95 focus-within:bg-white'
+                        : 'bg-white/75 focus-within:bg-white'
+                    }`}
+                  >
+                    <textarea
+                      rows={3}
+                      value={todayDiaryText}
+                      onChange={(e) => handleDiaryChange(todayKey, e.target.value)}
+                      placeholder="오늘의 기분이나 작은 메모를 짧게 남겨보세요..."
+                      className="w-full bg-transparent text-xs sm:text-[13px] text-[#111111] placeholder-[#7A8894] leading-relaxed resize-none focus:outline-none"
+                    />
+                    <div className="flex items-center justify-between pt-2 border-t border-black/5 text-[10px] text-[#7A8894]">
+                      <span>✒ 자동 저장됨</span>
+                      <span>{todayDiaryText.length}자</span>
+                    </div>
+                  </div>
+                </div>
+              </section>
+              <div className="lg:col-span-7 min-w-0">{planningCards}</div>
             </div>
           </div>
 
@@ -4421,6 +4655,7 @@
                 </div>
 
                 <div className="space-y-2">
+                  <PlanDayList entries={planCalendar[activeDateModalKey]} onToggle={togglePlanStep} />
                   <div className="text-[11px] font-semibold text-[#555555]">이 날짜의 퀘스트</div>
                   {quests.filter((q) => q.assignedDate === activeDateModalKey).length === 0 ? (
                     <p className="text-xs text-[#999999]">배정된 퀘스트가 없습니다.</p>
