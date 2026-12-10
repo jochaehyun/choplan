@@ -471,19 +471,20 @@
     .planner-columns {
       display:grid; grid-template-columns:minmax(0,1fr); gap:2rem; flex:1; align-content:start; align-items:start;
     }
-    .planner-column { display:flex; flex-direction:column; gap:2rem; min-width:0; }
-    .planner-column:first-child { gap:6px; }
+    .planner-column { display:flex; flex-direction:column; gap:6px; min-width:0; }
+    .planner-columns > .planning-cards { grid-column:1 / -1; }
     @media (min-width:1024px) {
-      .planner-columns { grid-template-columns:repeat(12,minmax(0,1fr)); column-gap:2.5rem; }
-      .planner-column:first-child { grid-column:span 5; }
-      .planner-column:last-child { grid-column:span 7; gap:2.5rem; }
+      .planner-columns { grid-template-columns:repeat(12,minmax(0,1fr)); gap:18px 2.5rem; }
+      .planner-column { grid-column:span 5; }
+      .planner-calendar { grid-column:span 7; }
     }
     .diary-paper { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:.6rem; }
     .diary-sticker {
       width:clamp(40px,4vw,56px); height:auto; margin:0 3px 8px 0; pointer-events:none;
       border:3px solid #fffaf1; border-radius:30%; transform:rotate(6deg); box-shadow:0 2px 4px #795c482a;
     }
-    .phone-main > .phone-section + .planning-cards { margin-top:16px; }
+    .phone-main > .phone-section + .planning-cards { margin-top:16px; grid-template-columns:minmax(0,1fr); }
+    .phone-section > .plan-day-list { margin-top:16px; }
     .planning-cards, .plan-editor {
       --plan-ink:#263e4d; --plan-muted:#516978; --plan-line:#56768738;
       --plan-tint:#eaf3f5; --day-tint:#faf1e3; --plan-accent:#376779; --pill-bg:#d3e5e9;
@@ -492,10 +493,19 @@
       --plan-ink:#faf0da; --plan-muted:#c6d3e0; --plan-line:#d1dde32b;
       --plan-tint:#193959; --day-tint:#393d48; --plan-accent:#f0d388; --pill-bg:#254764;
     }
-    .planning-cards { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); gap:14px; align-items:start; min-width:0; }
+    .planning-cards { display:grid; grid-template-columns:minmax(0,3fr) minmax(0,1fr); gap:14px; align-items:start; min-width:0; }
     .plan-card { color:var(--plan-ink); padding:clamp(15px,1.6vw,23px); background:var(--plan-tint);
       min-width:0; border-radius:23px; border:1px solid var(--plan-line); box-shadow:0 4px 18px #1e38480a; }
     .project-card { touch-action:pan-y pinch-zoom; }
+    .project-summaries { display:grid; grid-template-columns:repeat(var(--project-columns),minmax(0,1fr)); gap:12px; margin-top:12px; align-items:start; }
+    .project-summary {
+      --project-edge:#86b4aa; min-width:0; padding:12px 14px 7px; border:1px solid var(--plan-line);
+      border-top:3px solid var(--project-edge); border-radius:15px; background:#ffffff3d;
+    }
+    .project-summary[data-tone="1"] { --project-edge:#d5af88; }
+    .project-summary[data-tone="2"] { --project-edge:#b3a1cc; }
+    .night-theme .project-summary { background:#101f392b; }
+    .project-toolbar { display:flex; align-items:center; flex-wrap:wrap; justify-content:flex-end; gap:10px; }
     .countdown-card { background:var(--day-tint); }
     .plan-card header,.plan-editor header,.plan-meta,.steps-toggle,.project-title,.project-pages,.plan-editor footer {
       display:flex; align-items:center; justify-content:space-between; gap:8px;
@@ -505,7 +515,7 @@
     .plan-action,.plan-editor header button,.project-pages button {
       border-radius:99px; padding:6px 10px; font-size:.75rem; font-weight:500; border:1px solid var(--plan-line); }
     .plan-action:hover,.project-pages button:enabled:hover { background:var(--pill-bg); }
-    .project-title { margin:17px 0 4px; align-items:baseline; }
+    .project-title { margin:0 0 4px; align-items:baseline; }
     .project-title h4 { font-size:1rem; font-weight:700; }
     .day-badge { font-size:.78rem; font-weight:700; white-space:nowrap; }
     .project-title .day-badge { background:var(--pill-bg); border-radius:99px; padding:4px 8px; }
@@ -541,7 +551,7 @@
     .plan-day-list li + li { margin-top:5px; }
     .plan-step-edit label { min-width:0; }
     .plan-empty { padding:16px 0 8px; line-height:1.65; }
-    .project-pages { justify-content:center; margin-top:8px; }
+    .project-pages { justify-content:center; }
     .project-pages button { padding:2px 11px; font-size:1.1rem; }
     .project-pages button:disabled { opacity:.3; }
     .calendar-plan { color:#204259; background:#d4e9ed; border-radius:6px; font-size:9px; padding:2px 5px;
@@ -1821,7 +1831,8 @@
     function PlannerColumns({ board, calendar, diary, plans }) {
       return <div className="planner-columns">
         <div className="planner-column">{board}{diary}</div>
-        <div className="planner-column">{calendar}{plans}</div>
+        {calendar}
+        {plans}
       </div>;
     }
 
@@ -1957,19 +1968,49 @@
       </dialog>;
     }
 
+    function ProjectSummary({ project, today, tone, expanded, onExpand, onEdit, onToggle }) {
+      const complete = project.steps.filter(s => s.done).length;
+      return <article className="project-summary" data-tone={tone} aria-label={project.title}>
+        <div className="project-title"><h4>{project.title}</h4><strong className="day-badge">{dayCount(project.date, today)}</strong></div>
+        <div className="plan-meta"><span>마감 {project.date.replaceAll('-', '.')}</span>
+          <button type="button" onClick={onEdit}>수정</button></div>
+        <progress aria-label="세부계획 완료율" max={project.steps.length || 1} value={complete} />
+        <button type="button" className="steps-toggle" aria-expanded={expanded}
+          onClick={onExpand}>
+          <span>세부계획 <small>{complete} / {project.steps.length}</small></span><span aria-hidden="true">⌄</span></button>
+        {expanded && (project.steps.length ? <ol className="plan-steps">{project.steps.map((s, i) =>
+          <li key={s.id}><label><input type="checkbox" checked={s.done} onChange={() => onToggle(project.id, s.id)} />
+            <span><small>{i + 1}단계{s.date && ' · ' + s.date.slice(5).replace('-', '/')}</small>
+              {s.done ? <s>{s.title}</s> : s.title}</span></label></li>)}</ol> :
+          <p className="plan-empty">수정에서 첫 단계를 추가하세요.</p>)}
+      </article>;
+    }
+
     function PlanningCards({ projects, setProjects, countdowns, setCountdowns, today, onToggle }) {
       const [selected, setSelected] = useState(null);
       const [expanded, setExpanded] = useState(null);
       const [editor, setEditor] = useState(null);
       const touch = useRef(null);
+      const projectPanel = useRef(null);
+      const [pageSize, setPageSize] = useState(1);
+      useEffect(() => {
+        const observer = new ResizeObserver(([entry]) => {
+          // Fit up to three 200px summaries with a 12px gap.
+          setPageSize(Math.max(1, Math.min(3, Math.floor((entry.contentRect.width + 12) / 212))));
+        });
+        observer.observe(projectPanel.current);
+        return () => observer.disconnect();
+      }, []);
       const index = Math.max(0, projects.findIndex(p => p.id === selected));
-      const project = projects[index];
-      const complete = project?.steps.filter(s => s.done).length || 0;
+      const pageIndex = Math.floor(index / pageSize);
+      const pageCount = Math.ceil(projects.length / pageSize);
+      const first = pageIndex * pageSize;
+      const visible = projects.slice(first, first + pageSize);
       const dates = [...countdowns].sort((a, b) =>
         (a.date < today) !== (b.date < today) ? (a.date < today ? 1 : -1) :
         (a.date < today ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date)));
       function page(delta) {
-        const target = projects[index + delta];
+        const target = projects[first + delta * pageSize];
         if (target) setSelected(target.id);
       }
       function save(value) {
@@ -1987,7 +2028,7 @@
         setEditor(null);
       }
       return <div className="planning-cards">
-        <section className="plan-card project-card" aria-label="프로젝트"
+        <section ref={projectPanel} className="plan-card project-card" aria-label="프로젝트"
           onTouchStart={e => { touch.current = [e.touches[0].clientX, e.touches[0].clientY]; }}
           onTouchCancel={() => { touch.current = null; }}
           onTouchEnd={e => {
@@ -1997,26 +2038,23 @@
             touch.current = null;
             if (Math.abs(dx) > 55 && Math.abs(dx) > 1.5 * Math.abs(dy)) page(dx < 0 ? 1 : -1);
           }}>
-          <header><h3>프로젝트</h3><button type="button" className="plan-action" aria-label="프로젝트 추가"
-            onClick={() => setEditor({ kind: 'project' })}>+ 추가</button></header>
-          {project ? <div key={project.id} className="project-page">
-            <div className="project-title"><h4>{project.title}</h4><strong className="day-badge">{dayCount(project.date, today)}</strong></div>
-            <div className="plan-meta"><span>마감 {project.date.replaceAll('-', '.')}</span>
-              <button type="button" onClick={() => setEditor({kind:'project', item:project})}>수정</button></div>
-            <progress aria-label="세부계획 완료율" max={project.steps.length || 1} value={complete} />
-            <button type="button" className="steps-toggle" aria-expanded={expanded === project.id}
-              onClick={() => setExpanded(expanded === project.id ? null : project.id)}>
-              <span>세부계획 <small>{complete} / {project.steps.length}</small></span><span aria-hidden="true">⌄</span></button>
-            {expanded === project.id && (project.steps.length ? <ol className="plan-steps">{project.steps.map((s, i) =>
-              <li key={s.id}><label><input type="checkbox" checked={s.done} onChange={() => onToggle(project.id, s.id)} />
-                <span><small>{i + 1}단계{s.date && ' · ' + s.date.slice(5).replace('-', '/')}</small>
-                  {s.done ? <s>{s.title}</s> : s.title}</span></label></li>)}</ol> :
-              <p className="plan-empty">수정에서 첫 단계를 추가하세요.</p>)}
+          <header><h3>프로젝트</h3>
+            <div className="project-toolbar">
+              {pageCount > 1 && <nav className="project-pages" aria-label="프로젝트 페이지">
+                <button type="button" disabled={pageIndex === 0} aria-label="이전 프로젝트" onClick={() => page(-1)}>‹</button>
+                <span aria-live="polite">{pageIndex + 1} / {pageCount}</span>
+                <button type="button" disabled={pageIndex + 1 === pageCount} aria-label="다음 프로젝트" onClick={() => page(1)}>›</button>
+              </nav>}
+              <button type="button" className="plan-action" aria-label="프로젝트 추가"
+                onClick={() => setEditor({ kind:'project' })}>+ 추가</button>
+            </div>
+          </header>
+          {visible.length ? <div className="project-summaries" style={{ '--project-columns': Math.min(projects.length, pageSize) }}>
+            {visible.map((project, offset) => <ProjectSummary key={project.id} project={project} today={today}
+              tone={(first + offset) % 3} expanded={expanded === project.id} onToggle={onToggle}
+              onExpand={() => setExpanded(expanded === project.id ? null : project.id)}
+              onEdit={() => setEditor({kind:'project', item:project})} />)}
           </div> : <p className="plan-empty">프로젝트를 추가하고 첫 단계를 정해보세요.</p>}
-          {projects.length > 1 && <nav className="project-pages" aria-label="프로젝트 페이지">
-            <button type="button" disabled={index === 0} aria-label="이전 프로젝트" onClick={() => page(-1)}>‹</button>
-            <span aria-live="polite">{index + 1} / {projects.length}</span>
-            <button type="button" disabled={index === projects.length - 1} aria-label="다음 프로젝트" onClick={() => page(1)}>›</button></nav>}
         </section>
         <section className="plan-card countdown-card" aria-label="디데이">
           <header><h3>디데이</h3><button type="button" className="plan-action" aria-label="디데이 추가"
@@ -2030,8 +2068,11 @@
             <p className="plan-empty">크리스마스나 기념일처럼 기다리는 날을 담아보세요.</p>}
         </section>
         {editor && <PlanEditor {...editor} today={today} onClose={() => setEditor(null)} onSave={save} onDelete={id => {
-          const update = editor.kind === 'project' ? setProjects : setCountdowns;
-          update(prev => prev.filter(item => item.id !== id)); setEditor(null);
+          const isProject = editor.kind === 'project';
+          const update = isProject ? setProjects : setCountdowns;
+          if (isProject && selected === id) setSelected((projects[index + 1] || projects[index - 1])?.id ?? null);
+          update(prev => prev.filter(item => item.id !== id));
+          setEditor(null);
         }} />}
       </div>;
     }
