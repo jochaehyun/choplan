@@ -1592,18 +1592,249 @@
       );
     }
 
+    // This is a local screen lock. Its public key and preference never enter an archive or backup.
+    const DEVICE_LOCK_KEY = 'quokka_quest_device_lock_v1';
+    const LOCK_UNAVAILABLE = 'unavailable';
+    function readDeviceLock() {
+      try { return localStorage.getItem(DEVICE_LOCK_KEY); }
+      catch { return LOCK_UNAVAILABLE; }
+    }
+
+    function unpackDeviceLock(raw) {
+      if (raw === null) return { enabled: false };
+      try {
+        const value = JSON.parse(raw);
+        if (value.version === 1 && typeof value.handle === 'string') {
+          if (value.enabled === false) return value;
+          if (value.enabled === true && value.id && value.key && [-7, -257].includes(value.alg)) return value;
+        }
+      } catch {}
+      return { enabled: true, unreadable: true };
+    }
+
+    function encodeCredential(bytes) {
+      return btoa(String.fromCharCode(...new Uint8Array(bytes)))
+        .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+    function decodeCredential(text) {
+      return Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+    }
+    const deviceChallenge = () => crypto.getRandomValues(new Uint8Array(32));
+
+    function deviceLockError() { return new Error('기기 인증 정보를 확인하지 못했어요. 다시 시도해 주세요.'); }
+
+    async function checkCeremony(clientDataJSON, authData, ceremony, challenge) {
+      const client = JSON.parse(new TextDecoder().decode(clientDataJSON));
+      const rpHash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(location.hostname));
+      if (client.type !== ceremony || client.origin !== location.origin || client.crossOrigin ||
+          client.challenge !== encodeCredential(challenge) || authData.length < 37 ||
+          (authData[32] & 0x05) !== 0x05 || // User present and user verified.
+          !new Uint8Array(rpHash).every((byte, i) => byte === authData[i])) throw deviceLockError();
+    }
+
+    // WebAuthn ES256 uses DER integers. Web Crypto expects two fixed-width P-256 scalars.
+    function p256Signature(signature) {
+      const der = new Uint8Array(signature);
+      if (der[0] !== 0x30 || der[1] !== der.length - 2) throw deviceLockError();
+      const result = new Uint8Array(64);
+      let pos = 2;
+      for (const offset of [0, 32]) {
+        if (der[pos++] !== 0x02) throw deviceLockError();
+        const len = der[pos++];
+        if (!len || len > 33 || pos + len > der.length || (der[pos] & 0x80)) throw deviceLockError();
+        const start = pos + (der[pos] === 0 && len > 1 ? 1 : 0);
+        pos += len;
+        if (pos - start > 32) throw deviceLockError();
+        result.set(der.subarray(start, pos), offset + 32 - (pos - start));
+      }
+      if (pos !== der.length) throw deviceLockError();
+      return result;
+    }
+
+    function importDeviceKey(record) {
+      const algorithm = record.alg === -7 ? { name: 'ECDSA', namedCurve: 'P-256' } :
+        { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' };
+      return crypto.subtle.importKey('spki', decodeCredential(record.key), algorithm, false, ['verify']);
+    }
+
+    async function enrollDevice(previous, signal) {
+      const challenge = deviceChallenge();
+      const handle = previous.handle || encodeCredential(deviceChallenge());
+      const credential = await navigator.credentials.create({ signal, publicKey: {
+        challenge, rp: { id: location.hostname, name: 'Quokka Quest Archive' },
+        user: { id: decodeCredential(handle), name: '쿼카 기기 잠금', displayName: '쿼카 기기 잠금' },
+        pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+        authenticatorSelection: { authenticatorAttachment: 'platform', residentKey: 'preferred', userVerification: 'required' },
+        attestation: 'none', timeout: 60000
+      } });
+      const response = credential?.response;
+      const key = response?.getPublicKey?.();
+      const alg = response?.getPublicKeyAlgorithm?.();
+      if (!key || ![-7, -257].includes(alg) || !response.getAuthenticatorData) throw deviceLockError();
+      await checkCeremony(response.clientDataJSON, new Uint8Array(response.getAuthenticatorData()),
+        'webauthn.create', challenge);
+      const record = { version: 1, enabled: true, handle, id: encodeCredential(credential.rawId),
+        key: encodeCredential(key), alg };
+      await importDeviceKey(record);
+      return record;
+    }
+
+    async function verifyDevice(record, signal) {
+      const challenge = deviceChallenge();
+      const credential = await navigator.credentials.get({ signal, publicKey: {
+        challenge, rpId: location.hostname, userVerification: 'required', timeout: 60000,
+        allowCredentials: [{ type: 'public-key', id: decodeCredential(record.id), transports: ['internal'] }],
+        hints: ['client-device']
+      } });
+      const response = credential?.response;
+      if (!response || encodeCredential(credential.rawId) !== record.id ||
+          (response.userHandle?.byteLength && encodeCredential(response.userHandle) !== record.handle)) throw deviceLockError();
+      const authData = new Uint8Array(response.authenticatorData);
+      await checkCeremony(response.clientDataJSON, authData, 'webauthn.get', challenge);
+      const clientHash = await crypto.subtle.digest('SHA-256', response.clientDataJSON);
+      const signed = new Uint8Array(authData.length + clientHash.byteLength);
+      signed.set(authData);
+      signed.set(new Uint8Array(clientHash), authData.length);
+      const ec = record.alg === -7;
+      const verified = await crypto.subtle.verify(ec ? { name: 'ECDSA', hash: 'SHA-256' } : 'RSASSA-PKCS1-v1_5',
+        await importDeviceKey(record), ec ? p256Signature(response.signature) : response.signature, signed);
+      if (!verified) throw deviceLockError();
+    }
+
+    function DeviceLockSettings({ lock }) {
+      return <section className="bg-white border border-black/10 rounded-2xl p-3.5 space-y-2 text-xs"
+        aria-labelledby="device-lock-title">
+        <h4 id="device-lock-title" className="font-semibold">이 기기에서 앱 잠금</h4>
+        <p>이 브라우저에서 Face ID나 Windows Hello로 쿼카를 열어요. 다른 앱이나 탭으로 이동하면 다시 잠겨요.</p>
+        <button type="button" role="switch" aria-checked={lock.enabled} aria-label="이 기기에서 앱 잠금"
+          className="border rounded-full px-4 py-2 font-semibold" disabled={lock.busy || !lock.supported}
+          onClick={() => lock.run(lock.enabled ? 'disable' : 'enable')}>
+          {lock.busy ? '인증 중…' : lock.enabled ? '켜짐 · 끄기' : '꺼짐 · 켜기'}
+        </button>
+        {!lock.supported && <p>기기 인증을 지원하는 브라우저에서 HTTPS 주소로 열어 주세요.</p>}
+        {lock.message && <p role="status">{lock.message}</p>}
+      </section>;
+    }
+
+    function DeviceGate({ lock }) {
+      const night = checkIsNightWindow();
+      return <main className={'min-h-screen flex flex-col justify-center items-center text-center p-6 gap-4 ' +
+        (night ? 'bg-[#0D2852] text-[#F9F3DF]' : 'bg-[#B9D1DF] text-[#111111]')}>
+        <RedBoxQuokkaIllustration />
+        <h1 className="text-2xl font-bold">쿼카가 잠겨 있어요</h1>
+        <p className="text-sm">이 기기의 패스키로 잠금을 해제하세요.</p>
+        <button type="button" className="rounded-full bg-[#142d46] border border-white/60 text-white px-8 py-3 font-semibold"
+          disabled={lock.busy || !lock.supported || lock.unreadable} onClick={() => lock.run('unlock')}>
+          {lock.busy ? '인증 중…' : '잠금 해제'}
+        </button>
+        {lock.unreadable ? <p role="alert">잠금 설정을 읽을 수 없어요. 브라우저의 사이트 저장 공간을 확인해 주세요.</p> :
+          !lock.supported ? <p role="alert">이 브라우저에서는 기기 인증을 사용할 수 없어요.</p> :
+          lock.message && <p role="status" className="text-sm">{lock.message}</p>}
+      </main>;
+    }
+
+    function useDeviceLock() {
+      const [raw, setRaw] = useState(readDeviceLock);
+      const record = useMemo(() => unpackDeviceLock(raw), [raw]);
+      // undefined is locked. null is a valid snapshot for a browser using the original quiz.
+      const [grant, setGrant] = useState(undefined);
+      const [busy, setBusy] = useState(false);
+      const [message, setMessage] = useState('');
+      const operation = useRef(null);
+      const supported = Boolean(window.isSecureContext && /^https?:$/.test(location.protocol) &&
+        window.PublicKeyCredential && navigator.credentials?.create && navigator.credentials?.get && window.crypto?.subtle);
+      const close = React.useCallback(() => { setGrant(undefined); setMessage(''); }, []);
+
+      useEffect(() => {
+        function onStorage(event) {
+          if (event.storageArea !== localStorage || (event.key !== DEVICE_LOCK_KEY && event.key !== null)) return;
+          operation.current?.abort();
+          close();
+          setRaw(readDeviceLock());
+        }
+        function hide() {
+          if (record.enabled) ReactDOM.flushSync(close);
+        }
+        function onPageHide() { operation.current?.abort(); hide(); }
+        function onVisibility() { if (document.hidden) hide(); }
+        window.addEventListener('storage', onStorage);
+        window.addEventListener('pagehide', onPageHide);
+        document.addEventListener('visibilitychange', onVisibility);
+        return () => {
+          window.removeEventListener('storage', onStorage);
+          window.removeEventListener('pagehide', onPageHide);
+          document.removeEventListener('visibilitychange', onVisibility);
+        };
+      }, [record.enabled, close]);
+
+      async function run(action) {
+        if (operation.current || !supported || record.unreadable) return;
+        const current = readDeviceLock();
+        if (current !== raw) { close(); setRaw(current); return; }
+        const controller = new AbortController();
+        operation.current = controller;
+        setBusy(true);
+        setMessage('');
+        try {
+          let next = raw;
+          if (action === 'enable') next = JSON.stringify(await enrollDevice(record, controller.signal));
+          else {
+            await verifyDevice(record, controller.signal);
+            if (action === 'disable') next = JSON.stringify({ version: 1, enabled: false, handle: record.handle });
+          }
+          if (controller.signal.aborted || document.hidden || readDeviceLock() !== raw) return;
+          if (next !== raw) localStorage.setItem(DEVICE_LOCK_KEY, next);
+          setRaw(next);
+          setGrant(next);
+          if (action !== 'unlock') setMessage(action === 'enable' ? '이 브라우저의 잠금을 켰어요.' : '이 브라우저의 잠금을 껐어요.');
+        } catch (error) {
+          if (controller.signal.aborted) return;
+          if (error.name === 'NotAllowedError' || error.name === 'AbortError')
+            setMessage('인증을 완료하지 않았어요. 준비되면 다시 시도해 주세요.');
+          else if (error.name === 'NotSupportedError' || error.name === 'SecurityError')
+            setMessage('이 기기의 패스키와 브라우저 설정을 확인해 주세요. 공유받은 주소를 브라우저에서 직접 열어 보세요.');
+          else setMessage('인증 정보를 확인하거나 저장하지 못했어요. 기기 설정을 확인해 주세요.');
+        } finally {
+          operation.current = null;
+          setBusy(false);
+        }
+      }
+      return { ...record, supported, busy, message, run, close, unlocked: grant === raw,
+        openQuiz: () => { if (!record.enabled && readDeviceLock() === raw) setGrant(raw); } };
+    }
+
     function ArchiveSession() {
       const [user, setUser] = useState(cloud ? undefined : null);
-      const [isUnlocked, setIsUnlocked] = useState(false);
+      const lock = useDeviceLock();
+      const lastAccount = useRef(undefined);
       useEffect(() => {
         if (!cloud) return;
         const { data } = cloud.auth.onAuthStateChange((_event, session) => {
+          const account = session?.user?.id ?? null;
+          if (lastAccount.current !== undefined && lastAccount.current !== account && unpackDeviceLock(readDeviceLock()).enabled) lock.close();
+          lastAccount.current = account;
           setUser(session?.user ?? null);
         });
         return () => data.subscription.unsubscribe();
       }, []);
-      if (user === undefined) return <p className="p-6">계정을 확인하고 있어요…</p>;
-      return <App key={user?.id || 'guest'} user={user} isUnlocked={isUnlocked} setIsUnlocked={setIsUnlocked} />;
+      if (user === undefined) return lock.enabled && !lock.unlocked ? <DeviceGate lock={lock} /> :
+        <p className="p-6">계정을 확인하고 있어요…</p>;
+      return <PlannerEntry key={user?.id || 'guest'} user={user} lock={lock} />;
+    }
+
+    const PlannerHidden = React.createContext(false);
+    function PlannerEntry({ user, lock }) {
+      const canStart = !lock.enabled || lock.unlocked;
+      const [started, setStarted] = useState(canStart);
+      useEffect(() => { if (canStart) setStarted(true); }, [canStart]);
+      // On return, resume the open editor and any pending saves. A cold locked tab has no planner.
+      return <>
+        {!canStart && <DeviceGate lock={lock} />}
+        {started && <div style={{ display: canStart ? 'contents' : 'none' }} inert={canStart ? undefined : ''}
+          aria-hidden={canStart ? undefined : true}>
+          <PlannerHidden.Provider value={!canStart}><App user={user} lock={lock} /></PlannerHidden.Provider>
+        </div>}
+      </>;
     }
 
     const TIMELINE_NODE_COLORS = [
@@ -1906,15 +2137,17 @@
       const isProject = kind === 'project';
       const label = isProject ? '프로젝트' : '디데이';
       const dialog = useRef(null);
+      const hidden = React.useContext(PlannerHidden);
       const [title, setTitle] = useState(item?.title || '');
       const [date, setDate] = useState(item?.date || today);
       const [steps, setSteps] = useState(item?.steps || []);
       const [color, setColor] = useState(() => dayColor(item?.color));
-      useEffect(() => {
+      React.useLayoutEffect(() => {
+        if (hidden) return;
         const el = dialog.current;
         el.showModal();
         return () => el.close();
-      }, []);
+      }, [hidden]);
       function patch(id, change) {
         setSteps(prev => prev.map(step => step.id === id ? { ...step, ...change } : step));
       }
@@ -2255,7 +2488,8 @@
       );
     }
 
-    function App({ user, isUnlocked, setIsUnlocked }) {
+    function App({ user, lock }) {
+      const isUnlocked = lock.unlocked;
       const store = useMemo(() => createArchiveStore(user?.id), [user?.id]);
       const archive = React.useSyncExternalStore(store.subscribe, store.getSnapshot);
       const cloudSyncStatus = archive.status;
@@ -3349,8 +3583,8 @@
         return `${Number(m)}/${Number(d)}`;
       };
 
-      if (!isUnlocked) {
-        return <QuokkaSecurityGate onUnlock={setIsUnlocked} isNightMode={isNightMode} />;
+      if (!lock.enabled && !isUnlocked) {
+        return <QuokkaSecurityGate onUnlock={lock.openQuiz} isNightMode={isNightMode} />;
       }
 
       function openAccount() {
@@ -3397,7 +3631,7 @@
               drawerOpen={isSecretDrawerOpen} onOpenWorkspace={openWorkspace}
               onAdd={addQuest} onToggle={handleToggleQuestComplete} onAssign={openAssignPicker}
               onDayDetail={setActiveDateModalKey} onDiaries={() => setIsDiaryArchiveOpen(true)}
-              onTimeline={() => setIsTimelineModalOpen(true)} onLock={() => setIsUnlocked(false)}
+              onTimeline={() => setIsTimelineModalOpen(true)} onLock={lock.close}
               onFullView={() => { setFullPlanner(true); window.scrollTo(0, 0); }} />
           ) : (
           <div className="relative z-10 max-w-[1440px] w-full mx-auto px-4 py-5 sm:px-8 sm:py-8 lg:px-12 lg:py-10 flex-1 flex flex-col space-y-8">
@@ -3450,7 +3684,7 @@
                     {isNightMode ? '🌙 Night' : '☀️ Day'}
                   </button>
                   <button
-                    onClick={() => setIsUnlocked(false)}
+                    onClick={lock.close}
                     title="잠금 화면으로 돌아가기"
                     className={`px-3 py-1 rounded-full border text-[11px] font-medium transition-all ${
                       isNightMode
@@ -5034,6 +5268,7 @@
                   기기 기록과 로그인한 계정의 기록은 따로 보관됩니다.
                 </p>
                 <CloudAccount user={user} store={store} status={cloudSyncStatus} realtimeStatus={archive.realtimeStatus} />
+                <DeviceLockSettings lock={lock} />
                 {archive.cacheError && <p role="alert" className="text-xs text-red-700">
                   브라우저에 저장하지 못했어요. 창을 닫기 전에 JSON 백업을 저장해 주세요.
                 </p>}
