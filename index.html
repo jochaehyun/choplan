@@ -10,7 +10,7 @@
   <script src='./quokka-runtime-d4a4566a7d8f.js'></script>
   <script src="./nearby-vendor.js"></script>
   <script src="./archive-merge.js"></script>
-  <script src="./nearby-sync.js?v=4"></script>
+  <script src="./nearby-sync.js?v=5"></script>
   <script src="./ggwave-0.4.0.js"></script>
   <script src="./nearby-audio.js"></script>
   <style>
@@ -592,6 +592,10 @@
     }
     .near-button { padding: .5rem .8rem; border: 1px solid #b5aaa0; border-radius: 1rem; font-weight: 600; }
     .near-button:disabled { opacity: .55; }
+    .near-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 2px 12px; border: 1px solid currentColor; border-radius: 14px; font-size: 12px; }
+    .near-status button { min-height: 40px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+    .near-status button:disabled { opacity: .65; text-decoration: none; }
+    .phone-main > .near-status { margin-bottom: 10px; }
     .near-qr { display: block; width: 100%; max-width: 22rem; height: auto; margin: .5rem auto; image-rendering: pixelated; }
     .near-input { width: 100%; height: 3rem; padding: .35rem; margin: .4rem 0; border: 1px solid #b5aaa0; border-radius: .5rem; }
   </style>
@@ -1586,7 +1590,7 @@
         },
         applyPeer(otherDevice, expected, payload, anchor, anchorRevision) {
           if (!active || conflicts.length || merge.hash(state.payload) !== expected) {
-            throw Error('동기화 도중 기록이 바뀌었어요. 두 기기를 다시 연결해 최신 기록을 합쳐 주세요.');
+            throw Error('동기화 도중 기록이 바뀌었어요. 최신 기록으로 다시 동기화해 주세요.');
           }
           const nextDirty = dirty || !sameArchiveValue(state.payload, payload);
           const history = [{ id: anchor, basis: merge.index(payload), revision: anchorRevision },
@@ -1772,9 +1776,8 @@
       </div>;
     }
 
-    function NearbyPanel({ user, store }) {
+    function useNearbyLink(user, store, unlocked, settingsOpen) {
       const [view, setView] = useState({ step: 'idle' });
-      const [copied, setCopied] = useState('');
       const current = useRef(null);
       const sound = useRef(null);
       const offer = useRef('');
@@ -1799,11 +1802,19 @@
         stopSound();
         run(s => s.answer(code, key));
       }
-      useEffect(() => () => { stopSound(); current.current?.stop(); current.current = null; }, [store]);
-      const reset = () => {
-        stopSound(); current.current?.stop(); current.current = null; offer.current = '';
-        setView({ step: 'idle' }); setCopied(''); setAudio({ state: '', text: '' });
-      };
+      const reset = React.useCallback(() => {
+        const session = current.current;
+        current.current = null;
+        stopSound(); session?.stop(); offer.current = '';
+        setView({ step: 'idle' }); setAudio({ state: '', text: '' });
+      }, []);
+      React.useLayoutEffect(() => {
+        window.addEventListener('pagehide', reset);
+        return () => { window.removeEventListener('pagehide', reset); reset(); };
+      }, [store, reset]);
+      React.useLayoutEffect(() => {
+        if (!unlocked || (!settingsOpen && !current.current?.linked)) reset();
+      }, [unlocked, settingsOpen, reset]);
       function run(action) {
         let s = current.current;
         try {
@@ -1813,7 +1824,7 @@
                 if (current.current !== s) return;
                 if (patch.step === 'offer') offer.current = patch.signal;
                 else if (patch.step === 'answer') sound.current?.send(offer.current, patch.signal);
-                else if (patch.step) stopSound();
+                else if (patch.step) { stopSound(); offer.current = ''; }
                 setView(prev => ({ ...prev, ...patch }));
               } });
             current.current = s;
@@ -1822,15 +1833,43 @@
           Promise.resolve(action(s)).catch(err => { if (current.current === s) s.fail(err); });
         } catch (err) { stopSound(); setView({ step: 'error', error: err.message }); }
       }
+      return { view, audio, reset, applyAnswer,
+        host: () => { openSound()?.listen(); run(s => s.host()); },
+        join: () => { openSound(); setView({ step: 'join' }); },
+        readOffer: code => { offer.current = code.trim(); run(s => s.join(offer.current)); },
+        listen: () => openSound()?.listen(), replay: () => openSound()?.send(offer.current, view.signal),
+        confirm: () => current.current?.confirm(), choose: (c, v) => current.current?.choose(c, v),
+        sync: () => current.current?.syncAgain()
+      };
+    }
+
+    function NearbyStatus({ link, openSettings }) {
+      const { view } = link;
+      if (!view.linked && !(view.lastSync && view.step === 'error')) return null;
+      const sync = view.step === 'ready' && !view.notice;
+      const busy = view.step === 'working' || view.interrupted;
+      return <div className="near-status">
+        <span role="status">{view.peer} · {view.interrupted ? '연결 확인 중' : !view.linked ? '연결 끊김' :
+          view.step === 'choices' ? '충돌 항목 선택 필요' : view.waitingForChoice ? '상대 기기에서 선택 중' :
+          view.notice ? '동기화 확인 필요' : '연결됨'}</span>
+        <button type="button" disabled={busy} onClick={sync ? link.sync : openSettings}>
+          {view.interrupted ? '연결 확인 중…' : busy ? '동기화 중…' : sync ? '근처 기기와 동기화' : '연결 설정 열기'}</button>
+      </div>;
+    }
+
+    function NearbyPanel({ link }) {
+      const { view, audio, reset, applyAnswer } = link;
+      const [copied, setCopied] = useState('');
       return <section className="bg-white border border-black/10 rounded-2xl p-3.5 space-y-2 text-xs" aria-label="근처 기기 동기화">
         <h4 className="font-semibold">근처 기기 동기화</h4>
+        {view.linked && <p className="font-semibold">{view.peer} · {view.interrupted ? '연결 확인 중…' : '연결됨'}</p>}
         {view.step === 'idle' && <>
           <p>같은 Wi-Fi에서 인터넷 없이 기록을 합칠 수 있어요. 같은 계정으로 두 기기의 이 화면을 열어 주세요. PC에서 연결을 만들고 아이폰으로 QR을 읽으면 돼요.</p>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="near-button" onClick={() => { openSound()?.listen(); run(s => s.host()); }}>연결 만들기</button>
-            <button type="button" className="near-button" onClick={() => { openSound(); setView({ step: 'join' }); }}>다른 기기에 참여</button>
+            <button type="button" className="near-button" onClick={link.host}>연결 만들기</button>
+            <button type="button" className="near-button" onClick={link.join}>다른 기기에 참여</button>
           </div></>}
-        {view.step === 'join' && <SignalInput label="요청" submit={code => { offer.current = code.trim(); run(s => s.join(offer.current)); }} />}
+        {view.step === 'join' && <SignalInput label="요청" submit={link.readOffer} />}
         {['offer','answer'].includes(view.step) && <>
           {view.step === 'offer' ? <>
             <p>아이폰에서 ‘다른 기기에 참여’를 누르고 이 QR을 한 번 스캔하세요. PC는 마이크로 응답을 받아요.</p>
@@ -1838,10 +1877,10 @@
           </> : <p>아이폰의 미디어 음량을 올리고 스피커를 PC 마이크 가까이에 두세요. 신호음이 끝날 때까지 두 화면을 열어 주세요.</p>}
           <p role="status">{audio.text}</p>
           {view.step === 'offer' && audio.state === 'micError' &&
-            <button type="button" className="near-button" onClick={() => openSound()?.listen()}>마이크 다시 켜기</button>}
+            <button type="button" className="near-button" onClick={link.listen}>마이크 다시 켜기</button>}
           {view.step === 'answer' && audio.state !== 'unavailable' &&
             <button type="button" className="near-button" disabled={audio.state === 'playing'}
-              onClick={() => openSound()?.send(offer.current, view.signal)}>
+              onClick={link.replay}>
               {audio.state === 'sent' ? '응답 신호음 다시 보내기' : '응답 신호음 보내기'}</button>}
           <details className="space-y-2"><summary>다른 연결 방법</summary>
             {view.step === 'answer' && <SignalQR signal={view.signal} />}
@@ -1858,16 +1897,23 @@
         {view.step === 'confirm' && <>
           <p>두 화면에 같은 번호가 보이면 각각 확인해 주세요.</p>
           <strong className="block text-xl tracking-widest" aria-label="연결 확인 번호">{view.code}</strong>
-          <button type="button" className="near-button" disabled={view.confirmed} onClick={() => current.current?.confirm()}>
+          <button type="button" className="near-button" disabled={view.confirmed} onClick={link.confirm}>
             {view.confirmed ? '상대 기기 확인 대기 중' : '번호가 같아요'}</button>
         </>}
         {view.step === 'choices' && <ConflictList {...view.result} other="근처 기기 내용"
-          onChoose={(c, v) => current.current?.choose(c, v)} />}
+          onChoose={link.choose} />}
         {view.step === 'working' && <p role="status">{view.text}</p>}
         {view.step === 'error' && <p role="alert">{view.error}</p>}
-        {view.step === 'done' && <p role="status">두 기기에 합친 기록을 저장했어요.</p>}
-        {view.step !== 'idle' && <button type="button" className="underline" onClick={reset}>
-          {['done','error'].includes(view.step) ? '다시 연결' : '연결 취소'}</button>}
+        {(view.step === 'done' || (view.step === 'ready' && view.lastSync && !view.notice)) &&
+          <p role="status">두 기기에 합친 기록을 저장했어요.</p>}
+        {view.step === 'ready' && <>
+          {view.notice && <p role="status">{view.notice}</p>}
+          <p>설정을 닫고 편집해도 연결이 유지돼요. 어느 쪽에서든 눌러 두 기기의 변경사항을 합칠 수 있어요.</p>
+          {view.lastSync && <p>마지막 동기화 {new Date(view.lastSync).toLocaleTimeString('ko-KR', {hour: '2-digit', minute: '2-digit'})}</p>}
+          <button type="button" className="near-button" disabled={view.interrupted} onClick={link.sync}>지금 동기화</button>
+        </>}
+        {view.step !== 'idle' && <button type="button" className="underline px-2 py-1" onClick={() => { setCopied(''); reset(); }}>
+          {view.linked ? '연결 끊기' : ['done','error'].includes(view.step) ? '다시 연결' : '연결 취소'}</button>}
       </section>;
     }
 
@@ -2648,7 +2694,7 @@
 
     const PHONE_TABS = { today: '오늘', calendar: '달력', archive: '보관함' };
 
-    function MobilePlanner({ data, todayKey, selectedDay, onSelectDay, isNightMode, themeOverride, syncButton, onAccount, onTheme,
+    function MobilePlanner({ data, todayKey, selectedDay, onSelectDay, isNightMode, themeOverride, syncButton, nearbyStatus, onAccount, onTheme,
       folderTabs, folderSelection, boardItems, planCalendar, planningCards, onPlanToggle,
       drawerOpen, onOpenWorkspace, onAdd,
       onToggle, onAssign, onDayDetail, onTimeline, onDiaries, onFullView, onLock }) {
@@ -2710,6 +2756,7 @@
             {syncButton}
           </header>
           <main className="phone-main">
+            {nearbyStatus}
             {tab === 'today' && (
               <section className="phone-hero quokka-postcard" aria-label="오늘의 진행 상황">
                 <div>
@@ -3031,6 +3078,7 @@
       const [editQuestFolderId, setEditQuestFolderId] = useState('');
       const [backupNotice, setBackupNotice] = useState('');
       const [isResetModalOpen, setIsResetModalOpen] = useState(false);
+      const nearby = useNearbyLink(user, store, isUnlocked, isResetModalOpen);
       const [isDiaryArchiveOpen, setIsDiaryArchiveOpen] = useState(false);
       const [hoveredCellPos, setHoveredCellPos] = useState(null);
 
@@ -3933,6 +3981,7 @@
         selected={selectedFolderId} onSelect={switchFolder} />;
       const activePlanEntries = selectedFolderId === 'DATE' ? planCalendar[agendaDate] : null;
       const showAccount = !user || cloudSyncStatus === 'conflict';
+      const nearbyStatus = <NearbyStatus link={nearby} openSettings={openAccount} />;
       const syncButton = <SyncStatusButton status={cloudSyncStatus}
         label={archive.cacheError ? '기기 저장 실패' : SYNC_LABELS[cloudSyncStatus]}
         action={showAccount ? '계정 및 백업' : '지금 동기화'}
@@ -3962,7 +4011,7 @@
               folderTabs={folderTabs} folderSelection={selectedFolderId} boardItems={visibleQuests}
               planCalendar={planCalendar} onPlanToggle={togglePlanStep} planningCards={planningCards}
               onSelectDay={selectPlannerDay} isNightMode={isNightMode}
-              syncButton={syncButton} onAccount={openAccount}
+              syncButton={syncButton} nearbyStatus={nearbyStatus} onAccount={openAccount}
               themeOverride={themeOverride} onTheme={setThemeOverride}
               drawerOpen={isSecretDrawerOpen} onOpenWorkspace={openWorkspace}
               onAdd={addQuest} onToggle={handleToggleQuestComplete} onAssign={openAssignPicker}
@@ -4043,6 +4092,7 @@
                 </div>
               </div>
 
+              {nearbyStatus}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
                 <div className="lg:col-span-6 space-y-4">
                   <h1
@@ -5604,7 +5654,7 @@
                   기기 기록과 로그인한 계정의 기록은 따로 보관됩니다.
                 </p>
                 <CloudAccount user={user} store={store} status={cloudSyncStatus} realtimeStatus={archive.realtimeStatus} />
-                {user && (!lock.enabled || lock.unlocked) && <NearbyPanel key={user.id} user={user} store={store} />}
+                {user && isUnlocked && <NearbyPanel link={nearby} />}
                 <DeviceLockSettings lock={lock} />
                 {archive.cacheError && <p role="alert" className="text-xs text-red-700">
                   브라우저에 저장하지 못했어요. 창을 닫기 전에 JSON 백업을 저장해 주세요.

@@ -1,10 +1,10 @@
 // Cache only this planner's public shell. Account and archive requests go directly to Supabase.
 const scope = self.registration.scope;
 const prefix = 'quokka-shell:' + scope + ':';
-const version = prefix + '4';
+const version = prefix + '5';
 const runtime = 'quokka-runtime-d4a4566a7d8f.js';
 const shell = new URL('index.html', scope).href;
-const assets = [runtime, 'nearby-vendor.js', 'archive-merge.js', 'nearby-sync.js?v=4', 'ggwave-0.4.0.js', 'nearby-audio.js', 'nearby-microphone.js', 'gmarket-sans-light.woff2', 'gmarket-sans-medium.woff2',
+const assets = [runtime, 'nearby-vendor.js', 'archive-merge.js', 'nearby-sync.js?v=5', 'ggwave-0.4.0.js', 'nearby-audio.js', 'nearby-microphone.js', 'gmarket-sans-light.woff2', 'gmarket-sans-medium.woff2',
   'gmarket-sans-bold.woff2', 'apple-touch-icon.png'].map(path => new URL(path, scope).href);
 
 self.addEventListener('install', event => {
@@ -36,7 +36,7 @@ async function openPlanner(request) {
     // needs its matching worker to finish installation before it replaces this shell.
     if (!new URL(request.url).search && !fresh.redirected && fresh.headers.get('content-type')?.includes('text/html')) {
       const html = await fresh.clone().text();
-      if (html.includes("src='./" + runtime + "'") && html.includes('src="./nearby-sync.js?v=4"')) await cache.put(shell, fresh.clone()).catch(() => {});
+      if (html.includes("src='./" + runtime + "'") && html.includes('src="./nearby-sync.js?v=5"')) await cache.put(shell, fresh.clone()).catch(() => {});
     }
     return fresh;
   } catch (error) {

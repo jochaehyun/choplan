@@ -31,11 +31,14 @@ window.QuokkaNearby = (() => {
     const pc = new RTCPeerConnection({ iceServers: [] });
     let dc, other, role, localOK = false, otherOK = false, ended = false, stage = 'pair', timer;
     let soundKey = '';
+    let keep = false, linked = false, round = 0, disconnectTimer;
     let incomingFrame, localSnapshot, remoteSnapshot, result, anchor, anchorRevision, expected, outgoing = Promise.resolve();
     const delay = ms => new Promise(done => setTimeout(done, ms));
     function stop() {
+      if (ended) return;
       ended = true; soundKey = '';
       clearTimeout(timer);
+      clearTimeout(disconnectTimer);
       if (dc) dc.close();
       pc.close();
       incomingFrame = localSnapshot = remoteSnapshot = result = null;
@@ -44,7 +47,8 @@ window.QuokkaNearby = (() => {
       if (ended) return;
       // WebKit can close SCTP with an error after both sides have durably saved.
       if (stage === 'done') { stop(); return; }
-      update({ step: 'error', error: err?.message || '연결이 끊겼어요. 두 기기를 다시 연결해 주세요.' });
+      update({ step: 'error', linked: false, interrupted: false, result: null, signal: null, code: null,
+        error: err?.message || '연결이 끊겼어요. 두 기기를 다시 연결해 주세요.' });
       stop();
     }
     function deadline(ms, message) {
@@ -83,21 +87,59 @@ window.QuokkaNearby = (() => {
     }
     function startExchange() {
       if (!localOK || !otherOK || stage !== 'confirm') return;
+      linked = keep;
+      soundKey = '';
+      beginRound(1);
+    }
+    function ready(patch) {
+      localSnapshot = remoteSnapshot = result = expected = anchor = null;
+      stage = 'ready';
+      update({ step: 'ready', result: null, waitingForChoice: false, notice: '', ...patch });
+    }
+    // A local edit or a full device can interrupt one exchange without invalidating the pairing.
+    function withStore(action) {
+      try { return action(); }
+      catch (error) {
+        if (!linked) throw error;
+        send({ type: 'pause', round });
+        ready({ notice: error.message || '기록을 확인한 뒤 다시 동기화해 주세요.' });
+        return null;
+      }
+    }
+    function beginRound(number) {
+      round = number;
       stage = 'exchange';
-      update({ step: 'working', text: '두 기기의 기록을 비교하고 있어요…' });
-      localSnapshot = store.peerSnapshot(other);
+      update({ step: 'working', linked, notice: '', result: null, signal: null, code: null,
+        text: '두 기기의 기록을 비교하고 있어요…' });
+      localSnapshot = withStore(() => store.peerSnapshot(other));
+      if (!localSnapshot) return;
       expected = QuokkaMerge.hash(localSnapshot.payload);
-      if (role === 'guest') send({ type: 'snapshot', ...localSnapshot, anchors: localSnapshot.anchors.map(({ id }) => ({ id })) });
+      if (role === 'guest') send({ type: 'snapshot', round, ...localSnapshot, anchors: localSnapshot.anchors.map(({ id }) => ({ id })) });
+    }
+    function syncAgain() {
+      if (ended || !linked || stage !== 'ready') return;
+      if (role === 'host') {
+        send({ type: 'begin', round: round + 1 });
+        beginRound(round + 1);
+      } else {
+        stage = 'requesting';
+        update({ step: 'working', notice: '', text: '상대 기기에 동기화를 요청했어요…' });
+        send({ type: 'request', after: round });
+      }
     }
     function propose() {
       stage = 'commit';
       anchor = crypto.randomUUID();
       anchorRevision = Math.max(localSnapshot.revision || 0, remoteSnapshot.revision || 0);
       update({ step: 'working', text: '합친 기록을 상대 기기에 저장하고 있어요…' });
-      if (QuokkaMerge.hash(store.peerSnapshot(other).payload) !== expected) throw Error('기록이 바뀌었어요. 다시 연결해 주세요.');
-      send({ type: 'result', payload: result.payload, anchor, anchorRevision });
+      const unchanged = withStore(() => {
+        if (QuokkaMerge.hash(store.peerSnapshot(other).payload) !== expected) throw Error('기록이 바뀌었어요. 최신 기록으로 다시 동기화해 주세요.');
+        return true;
+      });
+      if (unchanged) send({ type: 'result', round, payload: result.payload, anchor, anchorRevision });
     }
     function finish() {
+      if (linked) { ready({ lastSync: Date.now() }); return; }
       stage = 'done';
       update({ step: 'done' });
       // The guest closes after receiving the final acknowledgement.
@@ -112,11 +154,32 @@ window.QuokkaNearby = (() => {
       return QuokkaTools.sha256.hmac(soundKey, JSON.stringify(['quokka-audio-v1', senderRole, owner, identity]));
     }
     function receive(m) {
+      if (linked) {
+        if (m.type === 'request' && role === 'host') {
+          if (m.after === round && stage === 'ready') syncAgain();
+          return;
+        }
+        if (m.type === 'begin' && role === 'guest' && ['ready', 'requesting'].includes(stage) && m.round === round + 1) {
+          beginRound(m.round);
+          return;
+        }
+        // Two clicks can cross in transit. The host assigns each new exchange its number.
+        if (!Number.isSafeInteger(m.round) || m.round > round) throw Error('동기화 순서를 확인할 수 없어요. 다시 연결해 주세요.');
+        if (m.round < round || ['ready', 'requesting'].includes(stage)) return;
+        if (m.type === 'pause') { ready({ notice: '상대 기기에서 이번 동기화를 멈췄어요. 기록을 확인한 뒤 다시 시도해 주세요.' }); return; }
+        if (m.type === 'choices-pending' && role === 'guest' && stage === 'exchange') {
+          update({ waitingForChoice: true, text: '연결을 만든 기기에서 충돌 항목을 선택해 주세요.' });
+          return;
+        }
+      }
       if (m.type === 'hello' && !other && stage === 'pair') {
         if (m.owner !== owner || typeof m.device !== 'string' || !/^[a-f0-9-]{36}$/i.test(m.device) || m.device === store.device) {
           throw Error('같은 쿼카 계정으로 로그인한 서로 다른 두 기기를 연결해 주세요.');
         }
         other = m.device;
+        keep = m.repeatSync === 1;
+        const labels = { iphone: '아이폰', ipad: '아이패드', android: '안드로이드', pc: 'PC' };
+        update({ peer: Object.hasOwn(labels, m.kind) ? labels[m.kind] : '근처 기기' });
         const identity = fingerprints();
         stage = 'confirm';
         // Both sides must prove they know the one-time secret that existed only in
@@ -140,22 +203,25 @@ window.QuokkaNearby = (() => {
         result = QuokkaMerge.merge(commonBasis(localSnapshot, remoteSnapshot), localSnapshot.payload, m.payload);
         if (result.conflicts.length) {
           stage = 'choices';
+          if (linked) send({ type: 'choices-pending', round });
           update({ step: 'choices', result });
         } else propose();
       } else if (m.type === 'result' && role === 'guest' && stage === 'exchange') {
         const payload = checkPayload(m.payload);
         if (typeof m.anchor !== 'string' || m.anchor.length !== 36) throw Error('동기화 응답을 확인해 주세요.');
-        store.applyPeer(other, expected, payload, m.anchor, m.anchorRevision);
+        withStore(() => store.applyPeer(other, expected, payload, m.anchor, m.anchorRevision));
+        if (stage === 'ready') return;
         stage = 'saved';
-        update({ step: 'working', text: '이 기기에 저장했어요. 상대 기기의 저장을 확인하고 있어요…' });
-        send({ type: 'saved', anchor: m.anchor });
+        update({ step: 'working', waitingForChoice: false, text: '이 기기에 저장했어요. 상대 기기의 저장을 확인하고 있어요…' });
+        send({ type: 'saved', round, anchor: m.anchor });
       } else if (m.type === 'saved' && role === 'host' && stage === 'commit' && m.anchor === anchor) {
-        store.applyPeer(other, expected, result.payload, anchor, anchorRevision);
-        send({ type: 'complete' });
+        withStore(() => store.applyPeer(other, expected, result.payload, anchor, anchorRevision));
+        if (stage === 'ready') return;
+        send({ type: 'complete', round });
         finish();
       } else if (m.type === 'complete' && role === 'guest' && stage === 'saved') {
         finish();
-        stop();
+        if (!linked) stop();
       } else throw Error('동기화 순서가 달라졌어요. 기기를 다시 연결해 주세요.');
     }
     function attach(channel) {
@@ -165,7 +231,10 @@ window.QuokkaNearby = (() => {
       dc.onopen = () => {
         clearTimeout(timer);
         try {
-          send({ type: 'hello', owner, device: store.device, soundProof: soundKey ? proof(role, fingerprints()) : undefined });
+          const ua = globalThis.navigator?.userAgent || '';
+          const kind = /iPhone|iPod/.test(ua) ? 'iphone' : /iPad/.test(ua) ? 'ipad' : /Android/.test(ua) ? 'android' : 'pc';
+          send({ type: 'hello', owner, device: store.device, repeatSync: 1, kind,
+            soundProof: soundKey ? proof(role, fingerprints()) : undefined });
         } catch (error) { fail(error); }
       };
       dc.onmessage = event => {
@@ -189,11 +258,23 @@ window.QuokkaNearby = (() => {
         } catch (err) { fail(err); }
       };
       dc.onclose = () => { if (stage !== 'done') fail(Error('상대 기기 연결이 닫혔어요. 두 화면을 열고 다시 연결해 주세요.')); else stop(); };
-      dc.onerror = () => fail(Error('두 기기 사이의 전송을 완료하지 못했어요.'));
+      dc.onerror = () => fail(Error('근처 기기 연결이 끊겼어요. 두 화면을 열고 다시 연결해 주세요.'));
     }
     pc.ondatachannel = event => attach(event.channel);
-    pc.onconnectionstatechange = () => {
-      if (pc.connectionState === 'failed') fail(Error('같은 Wi-Fi인지 확인해 주세요. 기기 간 연결을 차단하는 게스트 Wi-Fi에서는 연결이 어려워요.'));
+    pc.oniceconnectionstatechange = pc.onconnectionstatechange = () => {
+      if (ended) return;
+      const states = [pc.connectionState, pc.iceConnectionState];
+      const lost = () => fail(Error('두 기기의 Wi-Fi 연결을 확인하고 다시 연결해 주세요.'));
+      if (states.includes('failed')) return lost();
+      if (states.includes('disconnected')) {
+        if (!disconnectTimer) {
+          update({ interrupted: true });
+          disconnectTimer = setTimeout(lost, 10000);
+        }
+      } else if (disconnectTimer) {
+        clearTimeout(disconnectTimer); disconnectTimer = null;
+        update({ interrupted: false });
+      }
     };
     async function signal(type) {
       await pc.setLocalDescription(type === 'offer' ? await pc.createOffer() : await pc.createAnswer());
@@ -230,7 +311,8 @@ window.QuokkaNearby = (() => {
         if (result.conflicts.length) update({ step: 'choices', result });
         else { try { propose(); } catch (err) { fail(err); } }
       },
-      stop, fail
+      get linked() { return linked && !ended; },
+      syncAgain, stop, fail
     };
   }
   return { session, encode, decode };
