@@ -30,10 +30,11 @@ window.QuokkaNearby = (() => {
     if (!window.RTCPeerConnection) throw Error('이 브라우저에서 기기 직접 연결을 사용할 수 없어요.');
     const pc = new RTCPeerConnection({ iceServers: [] });
     let dc, other, role, localOK = false, otherOK = false, ended = false, stage = 'pair', timer;
+    let soundKey = '';
     let incomingFrame, localSnapshot, remoteSnapshot, result, anchor, anchorRevision, expected, outgoing = Promise.resolve();
     const delay = ms => new Promise(done => setTimeout(done, ms));
     function stop() {
-      ended = true;
+      ended = true; soundKey = '';
       clearTimeout(timer);
       if (dc) dc.close();
       pc.close();
@@ -99,18 +100,34 @@ window.QuokkaNearby = (() => {
       update({ step: 'done' });
       // The guest closes after receiving the final acknowledgement.
     }
+    function fingerprints() {
+      const values = [pc.localDescription, pc.remoteDescription].map(desc =>
+        desc.sdp.match(/^a=fingerprint:sha-256 ([0-9A-F:]+)\r?$/im)?.[1]?.toUpperCase());
+      if (values.some(s => !s)) throw Error('연결 확인 번호를 만들 수 없어요.');
+      return values.sort().join('|');
+    }
+    function proof(senderRole, identity) {
+      return QuokkaTools.sha256.hmac(soundKey, JSON.stringify(['quokka-audio-v1', senderRole, owner, identity]));
+    }
     function receive(m) {
       if (m.type === 'hello' && !other && stage === 'pair') {
         if (m.owner !== owner || typeof m.device !== 'string' || !/^[a-f0-9-]{36}$/i.test(m.device) || m.device === store.device) {
           throw Error('같은 쿼카 계정으로 로그인한 서로 다른 두 기기를 연결해 주세요.');
         }
         other = m.device;
-        const fingerprints = [pc.localDescription, pc.remoteDescription].map(desc =>
-          desc.sdp.match(/^a=fingerprint:sha-256 ([0-9A-F:]+)\r?$/im)?.[1]?.toUpperCase());
-        if (fingerprints.some(s => !s)) throw Error('연결 확인 번호를 만들 수 없어요.');
-        const code = String(parseInt(QuokkaTools.sha256(fingerprints.sort().join('|')).slice(0, 12), 16) % 1000000).padStart(6, '0');
+        const identity = fingerprints();
         stage = 'confirm';
-        update({ step: 'confirm', code });
+        // Both sides must prove they know the one-time secret that existed only in
+        // the sealed sound reply. Bind roles, owner and DTLS endpoints to that proof.
+        if (soundKey && m.soundProof) {
+          if (m.soundProof !== proof(role === 'host' ? 'guest' : 'host', identity)) throw Error('응답 신호음이 일치하지 않아요. 다시 연결해 주세요.');
+          localOK = true;
+          update({ step: 'working', text: '근처 기기를 확인했어요. 기록을 합치고 있어요…' });
+          send({ type: 'ok' });
+        } else {
+          const code = String(parseInt(QuokkaTools.sha256(identity).slice(0, 12), 16) % 1000000).padStart(6, '0');
+          update({ step: 'confirm', code });
+        }
       } else if (m.type === 'ok' && stage === 'confirm') {
         otherOK = true;
         startExchange();
@@ -145,7 +162,9 @@ window.QuokkaNearby = (() => {
       dc.binaryType = 'arraybuffer';
       dc.onopen = () => {
         clearTimeout(timer);
-        send({ type: 'hello', owner, device: store.device });
+        try {
+          send({ type: 'hello', owner, device: store.device, soundProof: soundKey ? proof(role, fingerprints()) : undefined });
+        } catch (error) { fail(error); }
       };
       dc.onmessage = event => {
         if (ended) return;
@@ -188,7 +207,9 @@ window.QuokkaNearby = (() => {
     return {
       async host() { role = 'host'; attach(pc.createDataChannel('quokka-archive-v1')); await signal('offer'); },
       async join(code) { role = 'guest'; await pc.setRemoteDescription(decode(code, 'offer')); await signal('answer'); },
-      async answer(code) {
+      setSoundKey(key) { if (!ended && role === 'guest' && stage === 'pair') soundKey = key; },
+      async answer(code, key = '') {
+        soundKey = key;
         await pc.setRemoteDescription(decode(code, 'answer'));
         if (stage === 'pair') update({ step: 'working', text: '근처 기기에 연결하고 있어요…' });
         if (stage === 'pair') deadline(25000, '직접 연결되지 않았어요. 두 기기가 서로 통신할 수 있는 Wi-Fi에서 다시 시도해 주세요.');
@@ -210,5 +231,5 @@ window.QuokkaNearby = (() => {
       stop, fail
     };
   }
-  return { session };
+  return { session, encode, decode };
 })();

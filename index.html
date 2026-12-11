@@ -10,7 +10,9 @@
   <script src='./quokka-runtime-d4a4566a7d8f.js'></script>
   <script src="./nearby-vendor.js"></script>
   <script src="./archive-merge.js"></script>
-  <script src="./nearby-sync.js"></script>
+  <script src="./nearby-sync.js?v=3"></script>
+  <script src="./ggwave-0.4.0.js"></script>
+  <script src="./nearby-audio.js"></script>
   <style>
     @font-face {
       font-family: 'Gmarket Sans';
@@ -1774,41 +1776,84 @@
       const [view, setView] = useState({ step: 'idle' });
       const [copied, setCopied] = useState('');
       const current = useRef(null);
-      useEffect(() => () => { current.current?.stop(); current.current = null; }, [store]);
-      const reset = () => { current.current?.stop(); current.current = null; setView({ step: 'idle' }); setCopied(''); };
+      const sound = useRef(null);
+      const offer = useRef('');
+      const [audio, setAudio] = useState({ state: '', text: '' });
+      function stopSound() { sound.current?.close(); sound.current = null; }
+      function openSound() {
+        if (sound.current) { sound.current.resume(); return sound.current; }
+        try {
+          const channel = QuokkaAudio.channel({
+            getOffer: () => offer.current,
+            status: (state, text) => { if (sound.current === channel) setAudio({ state, text }); },
+            onSecret: key => { if (sound.current === channel) current.current?.setSoundKey(key); },
+            accept: (code, key) => { if (sound.current === channel) applyAnswer(code, key); }
+          });
+          sound.current = channel;
+          return channel;
+        } catch {
+          setAudio({ state: 'unavailable', text: '음성 연결을 사용할 수 없어요. 아래 다른 연결 방법을 열어 주세요.' });
+        }
+      }
+      function applyAnswer(code, key) {
+        stopSound();
+        run(s => s.answer(code, key));
+      }
+      useEffect(() => () => { stopSound(); current.current?.stop(); current.current = null; }, [store]);
+      const reset = () => {
+        stopSound(); current.current?.stop(); current.current = null; offer.current = '';
+        setView({ step: 'idle' }); setCopied(''); setAudio({ state: '', text: '' });
+      };
       function run(action) {
         let s = current.current;
         try {
           if (!s) {
             s = QuokkaNearby.session({ owner: user.id, store, normalize: archivePayload,
-              update: patch => { if (current.current === s) setView(prev => ({ ...prev, ...patch })); } });
+              update: patch => {
+                if (current.current !== s) return;
+                if (patch.step === 'offer') offer.current = patch.signal;
+                else if (patch.step === 'answer') sound.current?.send(offer.current, patch.signal);
+                else if (patch.step) stopSound();
+                setView(prev => ({ ...prev, ...patch }));
+              } });
             current.current = s;
           }
           setView(prev => ({ ...prev, step: 'working', text: '연결을 준비하고 있어요…' }));
           Promise.resolve(action(s)).catch(err => { if (current.current === s) s.fail(err); });
-        } catch (err) { setView({ step: 'error', error: err.message }); }
+        } catch (err) { stopSound(); setView({ step: 'error', error: err.message }); }
       }
       return <section className="bg-white border border-black/10 rounded-2xl p-3.5 space-y-2 text-xs" aria-label="근처 기기 동기화">
         <h4 className="font-semibold">근처 기기 동기화</h4>
         {view.step === 'idle' && <>
-          <p>같은 Wi-Fi에서 인터넷 없이 기록을 합칠 수 있어요. 같은 계정으로 두 기기의 이 화면을 열어 주세요.</p>
+          <p>같은 Wi-Fi에서 인터넷 없이 기록을 합칠 수 있어요. 같은 계정으로 두 기기의 이 화면을 열어 주세요. PC에서 연결을 만들고 아이폰으로 QR을 읽으면 돼요.</p>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="near-button" onClick={() => run(s => s.host())}>연결 만들기</button>
-            <button type="button" className="near-button" onClick={() => setView({ step: 'join' })}>다른 기기에 참여</button>
+            <button type="button" className="near-button" onClick={() => { openSound()?.listen(); run(s => s.host()); }}>연결 만들기</button>
+            <button type="button" className="near-button" onClick={() => { openSound(); setView({ step: 'join' }); }}>다른 기기에 참여</button>
           </div></>}
-        {view.step === 'join' && <SignalInput label="요청" submit={code => run(s => s.join(code))} />}
+        {view.step === 'join' && <SignalInput label="요청" submit={code => { offer.current = code.trim(); run(s => s.join(offer.current)); }} />}
         {['offer','answer'].includes(view.step) && <>
-          <p>{view.step === 'offer' ? '참여 기기에서 ‘다른 기기에 참여’를 누르고 이 요청 QR을 스캔하세요. 이어서 아래 버튼으로 참여 기기의 응답 QR을 읽어 주세요.'
-            : '연결을 만든 기기에서 이 응답 QR을 스캔해 주세요.'}</p>
-          <SignalQR signal={view.signal} />
-          <details><summary>이 기기의 연결 코드 보기</summary>
-            <textarea className="near-input" readOnly aria-label="내 연결 코드" value={view.signal} onFocus={e => e.target.select()} />
-            <button type="button" className="near-button" onClick={async () => {
-              try { await navigator.clipboard.writeText(view.signal); setCopied('복사했어요.'); }
-              catch { setCopied('위 코드 전체를 선택해 복사해 주세요.'); }
-            }}>코드 복사</button> <span role="status">{copied}</span>
+          {view.step === 'offer' ? <>
+            <p>아이폰에서 ‘다른 기기에 참여’를 누르고 이 QR을 한 번 스캔하세요. PC는 마이크로 응답을 받아요.</p>
+            <SignalQR signal={view.signal} />
+          </> : <p>아이폰의 미디어 음량을 올리고 스피커를 PC 마이크 가까이에 두세요. 신호음이 끝날 때까지 두 화면을 열어 주세요.</p>}
+          <p role="status">{audio.text}</p>
+          {view.step === 'offer' && audio.state === 'micError' &&
+            <button type="button" className="near-button" onClick={() => openSound()?.listen()}>마이크 다시 켜기</button>}
+          {view.step === 'answer' && audio.state !== 'unavailable' &&
+            <button type="button" className="near-button" disabled={audio.state === 'playing'}
+              onClick={() => openSound()?.send(offer.current, view.signal)}>
+              {audio.state === 'sent' ? '응답 신호음 다시 보내기' : '응답 신호음 보내기'}</button>}
+          <details className="space-y-2"><summary>다른 연결 방법</summary>
+            {view.step === 'answer' && <SignalQR signal={view.signal} />}
+            <details><summary>이 기기의 연결 코드 보기</summary>
+              <textarea className="near-input" readOnly aria-label="내 연결 코드" value={view.signal} onFocus={e => e.target.select()} />
+              <button type="button" className="near-button" onClick={async () => {
+                try { await navigator.clipboard.writeText(view.signal); setCopied('복사했어요.'); }
+                catch { setCopied('위 코드 전체를 선택해 복사해 주세요.'); }
+              }}>코드 복사</button> <span role="status">{copied}</span>
+            </details>
+            {view.step === 'offer' && <SignalInput label="응답" submit={applyAnswer} />}
           </details>
-          {view.step === 'offer' && <SignalInput label="응답" submit={code => run(s => s.answer(code))} />}
         </>}
         {view.step === 'confirm' && <>
           <p>두 화면에 같은 번호가 보이면 각각 확인해 주세요.</p>
