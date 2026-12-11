@@ -42,6 +42,8 @@ window.QuokkaNearby = (() => {
     }
     function fail(err) {
       if (ended) return;
+      // WebKit can close SCTP with an error after both sides have durably saved.
+      if (stage === 'done') { stop(); return; }
       update({ step: 'error', error: err?.message || '연결이 끊겼어요. 두 기기를 다시 연결해 주세요.' });
       stop();
     }
