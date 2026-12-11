@@ -1,0 +1,214 @@
+// Manual offer/answer exchange keeps discovery and data transfer usable without an internet route.
+window.QuokkaNearby = (() => {
+  const prefix = 'QQ1.';
+  const limit = 12 * 1024 * 1024;
+  const encoder = new TextEncoder(), decoder = new TextDecoder();
+  function encode(description) {
+    const compressed = QuokkaTools.deflateSync(encoder.encode(JSON.stringify(description)), { level: 9 });
+    return prefix + btoa(String.fromCharCode(...compressed));
+  }
+  function decode(value, type) {
+    const text = value.trim();
+    if (!text.startsWith(prefix) || text.length > 16000) throw Error('쿼카의 연결 코드를 확인해 주세요.');
+    try {
+      const bytes = Uint8Array.from(atob(text.slice(prefix.length)), c => c.charCodeAt(0));
+      const buffer = QuokkaTools.inflateSync(bytes, { out: new Uint8Array(32000) });
+      const data = JSON.parse(decoder.decode(buffer));
+      if (data.type !== type || typeof data.sdp !== 'string' || !data.sdp.startsWith('v=0')) throw Error();
+      return { type, sdp: data.sdp };
+    } catch { throw Error(type === 'offer' ? '연결을 만든 기기의 요청 QR을 읽어 주세요.' : '참여 기기의 응답 QR을 읽어 주세요.'); }
+  }
+  function commonBasis(a, b) {
+    const shared = a.anchors.find(x => b.anchors.some(y => x.id === y.id));
+    if (shared && !(a.revision === b.revision && a.revision > shared.revision && a.basis && b.basis)) return shared.basis;
+    // Both clients descend from the same account's revision sequence.
+    const older = (a.revision || 0) <= (b.revision || 0) ? a : b;
+    return older.basis;
+  }
+
+  function session({ owner, store, normalize, update }) {
+    if (!window.RTCPeerConnection) throw Error('이 브라우저에서 기기 직접 연결을 사용할 수 없어요.');
+    const pc = new RTCPeerConnection({ iceServers: [] });
+    let dc, other, role, localOK = false, otherOK = false, ended = false, stage = 'pair', timer;
+    let incomingFrame, localSnapshot, remoteSnapshot, result, anchor, anchorRevision, expected, outgoing = Promise.resolve();
+    const delay = ms => new Promise(done => setTimeout(done, ms));
+    function stop() {
+      ended = true;
+      clearTimeout(timer);
+      if (dc) dc.close();
+      pc.close();
+      incomingFrame = localSnapshot = remoteSnapshot = result = null;
+    }
+    function fail(err) {
+      if (ended) return;
+      update({ step: 'error', error: err?.message || '연결이 끊겼어요. 두 기기를 다시 연결해 주세요.' });
+      stop();
+    }
+    function deadline(ms, message) {
+      clearTimeout(timer);
+      timer = setTimeout(() => fail(Error(message)), ms);
+    }
+    function send(value) {
+      const write = async () => {
+        const bytes = encoder.encode(JSON.stringify(value));
+        if (bytes.length > limit) throw Error('기록이 한 번에 보낼 수 있는 크기를 넘었어요.');
+        if (ended || dc?.readyState !== 'open') throw Error('기기 연결이 닫혔어요.');
+        dc.send(String(bytes.length));
+        let lastProgress = Date.now();
+        for (let pos = 0; pos < bytes.length; pos += 12000) {
+          while (!ended && dc.readyState === 'open' && dc.bufferedAmount > 128000) {
+            if (Date.now() - lastProgress > 30000) throw Error('전송이 멈췄어요. 기기를 다시 연결해 주세요.');
+            await delay(10);
+          }
+          if (ended || dc.readyState !== 'open') throw Error('기기 연결이 닫혔어요.');
+          dc.send(bytes.subarray(pos, pos + 12000));
+          lastProgress = Date.now();
+        }
+      };
+      outgoing = outgoing.then(write);
+      outgoing.catch(fail);
+      return outgoing;
+    }
+    function checkPayload(raw) {
+      if (!raw || typeof raw !== 'object' || !['folders','quests','heroNotes','quokkaQnaList','projects',
+          'countdowns','timelineItems'].every(k => Array.isArray(raw[k])) ||
+          !['dayNotes','dailyDiaries'].every(k => raw[k] && typeof raw[k] === 'object' && !Array.isArray(raw[k])) ||
+          !Object.values(raw.dayNotes).every(Array.isArray) || !Object.values(raw.dailyDiaries).every(v => typeof v === 'string')) {
+        throw Error('상대 기기의 기록 형식을 읽을 수 없어요.');
+      }
+      return normalize(raw);
+    }
+    function startExchange() {
+      if (!localOK || !otherOK || stage !== 'confirm') return;
+      stage = 'exchange';
+      update({ step: 'working', text: '두 기기의 기록을 비교하고 있어요…' });
+      localSnapshot = store.peerSnapshot(other);
+      expected = QuokkaMerge.hash(localSnapshot.payload);
+      if (role === 'guest') send({ type: 'snapshot', ...localSnapshot, anchors: localSnapshot.anchors.map(({ id }) => ({ id })) });
+    }
+    function propose() {
+      stage = 'commit';
+      anchor = crypto.randomUUID();
+      anchorRevision = Math.max(localSnapshot.revision || 0, remoteSnapshot.revision || 0);
+      update({ step: 'working', text: '합친 기록을 상대 기기에 저장하고 있어요…' });
+      if (QuokkaMerge.hash(store.peerSnapshot(other).payload) !== expected) throw Error('기록이 바뀌었어요. 다시 연결해 주세요.');
+      send({ type: 'result', payload: result.payload, anchor, anchorRevision });
+    }
+    function finish() {
+      stage = 'done';
+      update({ step: 'done' });
+      // The guest closes after receiving the final acknowledgement.
+    }
+    function receive(m) {
+      if (m.type === 'hello' && !other && stage === 'pair') {
+        if (m.owner !== owner || typeof m.device !== 'string' || !/^[a-f0-9-]{36}$/i.test(m.device) || m.device === store.device) {
+          throw Error('같은 쿼카 계정으로 로그인한 서로 다른 두 기기를 연결해 주세요.');
+        }
+        other = m.device;
+        const fingerprints = [pc.localDescription, pc.remoteDescription].map(desc =>
+          desc.sdp.match(/^a=fingerprint:sha-256 ([0-9A-F:]+)\r?$/im)?.[1]?.toUpperCase());
+        if (fingerprints.some(s => !s)) throw Error('연결 확인 번호를 만들 수 없어요.');
+        const code = String(parseInt(QuokkaTools.sha256(fingerprints.sort().join('|')).slice(0, 12), 16) % 1000000).padStart(6, '0');
+        stage = 'confirm';
+        update({ step: 'confirm', code });
+      } else if (m.type === 'ok' && stage === 'confirm') {
+        otherOK = true;
+        startExchange();
+      } else if (m.type === 'snapshot' && role === 'host' && stage === 'exchange') {
+        m.payload = checkPayload(m.payload);
+        if (!Array.isArray(m.anchors)) throw Error('기기 버전을 확인해 주세요.');
+        remoteSnapshot = m;
+        result = QuokkaMerge.merge(commonBasis(localSnapshot, remoteSnapshot), localSnapshot.payload, m.payload);
+        if (result.conflicts.length) {
+          stage = 'choices';
+          update({ step: 'choices', result });
+        } else propose();
+      } else if (m.type === 'result' && role === 'guest' && stage === 'exchange') {
+        const payload = checkPayload(m.payload);
+        if (typeof m.anchor !== 'string' || m.anchor.length !== 36) throw Error('동기화 응답을 확인해 주세요.');
+        store.applyPeer(other, expected, payload, m.anchor, m.anchorRevision);
+        stage = 'saved';
+        update({ step: 'working', text: '이 기기에 저장했어요. 상대 기기의 저장을 확인하고 있어요…' });
+        send({ type: 'saved', anchor: m.anchor });
+      } else if (m.type === 'saved' && role === 'host' && stage === 'commit' && m.anchor === anchor) {
+        store.applyPeer(other, expected, result.payload, anchor, anchorRevision);
+        send({ type: 'complete' });
+        finish();
+      } else if (m.type === 'complete' && role === 'guest' && stage === 'saved') {
+        finish();
+        stop();
+      } else throw Error('동기화 순서가 달라졌어요. 기기를 다시 연결해 주세요.');
+    }
+    function attach(channel) {
+      if (dc || channel.label !== 'quokka-archive-v1') { channel.close(); return; }
+      dc = channel;
+      dc.binaryType = 'arraybuffer';
+      dc.onopen = () => {
+        clearTimeout(timer);
+        send({ type: 'hello', owner, device: store.device });
+      };
+      dc.onmessage = event => {
+        if (ended) return;
+        try {
+          if (typeof event.data === 'string') {
+            const n = Number(event.data);
+            if (incomingFrame || !Number.isSafeInteger(n) || n < 1 || n > limit) throw Error('잘못된 전송 크기예요.');
+            incomingFrame = { data: new Uint8Array(n), offset: 0 };
+          } else {
+            const chunk = new Uint8Array(event.data);
+            if (!incomingFrame || !chunk.length || chunk.length > 12000) throw Error('전송 형식이 맞지 않아요.');
+            incomingFrame.data.set(chunk, incomingFrame.offset);
+            incomingFrame.offset += chunk.length;
+            if (incomingFrame.offset === incomingFrame.data.length) {
+              const message = JSON.parse(decoder.decode(incomingFrame.data));
+              incomingFrame = null;
+              receive(message);
+            }
+          }
+        } catch (err) { fail(err); }
+      };
+      dc.onclose = () => { if (stage !== 'done') fail(Error('상대 기기 연결이 닫혔어요. 두 화면을 열고 다시 연결해 주세요.')); else stop(); };
+      dc.onerror = () => fail(Error('두 기기 사이의 전송을 완료하지 못했어요.'));
+    }
+    pc.ondatachannel = event => attach(event.channel);
+    pc.onconnectionstatechange = () => {
+      if (pc.connectionState === 'failed') fail(Error('같은 Wi-Fi인지 확인해 주세요. 기기 간 연결을 차단하는 게스트 Wi-Fi에서는 연결이 어려워요.'));
+    };
+    async function signal(type) {
+      await pc.setLocalDescription(type === 'offer' ? await pc.createOffer() : await pc.createAnswer());
+      const until = Date.now() + 8000;
+      while (!ended && pc.iceGatheringState !== 'complete' && Date.now() < until) await delay(80);
+      if (ended) return;
+      const desc = pc.localDescription;
+      if (!/^a=candidate:/m.test(desc.sdp)) throw Error('기기 연결 주소를 찾지 못했어요. 로컬 네트워크 접근과 Wi-Fi를 확인해 주세요.');
+      const text = encode({ type, sdp: desc.sdp });
+      update({ step: type, signal: text });
+      deadline(180000, '연결 코드가 만료됐어요. 두 기기를 다시 연결해 주세요.');
+    }
+    return {
+      async host() { role = 'host'; attach(pc.createDataChannel('quokka-archive-v1')); await signal('offer'); },
+      async join(code) { role = 'guest'; await pc.setRemoteDescription(decode(code, 'offer')); await signal('answer'); },
+      async answer(code) {
+        await pc.setRemoteDescription(decode(code, 'answer'));
+        if (stage === 'pair') update({ step: 'working', text: '근처 기기에 연결하고 있어요…' });
+        if (stage === 'pair') deadline(25000, '직접 연결되지 않았어요. 두 기기가 서로 통신할 수 있는 Wi-Fi에서 다시 시도해 주세요.');
+      },
+      confirm() {
+        if (stage !== 'confirm' || localOK) return;
+        localOK = true;
+        update({ confirmed: true });
+        send({ type: 'ok' });
+        try { startExchange(); } catch (err) { fail(err); }
+      },
+      choose(conflict, incoming) {
+        if (stage !== 'choices' || !result.conflicts.includes(conflict)) return;
+        result = { payload: QuokkaMerge.choose(result.payload, conflict, incoming),
+          conflicts: result.conflicts.filter(c => c !== conflict) };
+        if (result.conflicts.length) update({ step: 'choices', result });
+        else { try { propose(); } catch (err) { fail(err); } }
+      },
+      stop, fail
+    };
+  }
+  return { session };
+})();

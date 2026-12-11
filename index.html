@@ -7,7 +7,10 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' rx='28' fill='%23B9D1DF'/%3E%3Cpath d='M33 44c-6-10-4-23 5-25 8-2 14 5 17 9 6-1 12-1 18 0 3-6 10-10 18-7 7 3 7 16 2 24 6 9 6 21 1 30 5 11 9 23 11 33H24c2-11 7-23 13-33-5-8-5-20 0-31z' fill='%23B3896A'/%3E%3Ccircle cx='50' cy='52' r='3.2' fill='%231C1512'/%3E%3Ccircle cx='69' cy='50' r='3.2' fill='%231C1512'/%3E%3Cellipse cx='60' cy='63' rx='7.5' ry='6.5' fill='%231C1512'/%3E%3C/svg%3E" />
   <link rel="apple-touch-icon" sizes="180x180" type="image/png" href="./apple-touch-icon.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <script src="./quokka-runtime-d4a4566a7d8f.js"></script>
+  <script src='./quokka-runtime-d4a4566a7d8f.js'></script>
+  <script src="./nearby-vendor.js"></script>
+  <script src="./archive-merge.js"></script>
+  <script src="./nearby-sync.js"></script>
   <style>
     @font-face {
       font-family: 'Gmarket Sans';
@@ -585,6 +588,10 @@
       .phone-section .folder-chip { min-height:38px; }
       .plan-card button { min-height:36px; }
     }
+    .near-button { padding: .5rem .8rem; border: 1px solid #b5aaa0; border-radius: 1rem; font-weight: 600; }
+    .near-button:disabled { opacity: .55; }
+    .near-qr { display: block; width: 100%; max-width: 22rem; height: auto; margin: .5rem auto; image-rendering: pixelated; }
+    .near-input { width: 100%; height: 3rem; padding: .35rem; margin: .4rem 0; border: 1px solid #b5aaa0; border-radius: .5rem; }
   </style>
 </head>
 <body>
@@ -1318,6 +1325,15 @@
       return JSON.parse(new TextDecoder().decode(plainBuf));
     }
 
+    function plannerId() {
+      if (crypto.randomUUID) return crypto.randomUUID();
+      const bytes = crypto.getRandomValues(new Uint8Array(16));
+      bytes[6] = (bytes[6] & 15) | 64;
+      bytes[8] = (bytes[8] & 63) | 128;
+      const hex = Array.from(bytes, n => n.toString(16).padStart(2, '0')).join('');
+      return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
+    }
+
     function readStored(key) {
       try {
         return JSON.parse(window.localStorage.getItem(key));
@@ -1367,8 +1383,7 @@
       setOfflineAvailability('preparing');
       try {
         const registration = await navigator.serviceWorker.register('./offline-sw.js', { updateViaCache: 'none' });
-        if (registration.active) { setOfflineAvailability('ready'); return; }
-        const worker = registration.installing || registration.waiting;
+        const worker = registration.installing || registration.waiting || registration.active;
         if (!worker) { setOfflineAvailability('failed'); return; }
         const check = () => {
           if (['installed', 'activating', 'activated'].includes(worker.state)) setOfflineAvailability('ready');
@@ -1404,9 +1419,15 @@
       const legacy = ownerId ? null : readStored(LOCAL_STORAGE_KEY) ?? readStored(LEGACY_STORAGE_KEY);
       let revision = cache?.revision ?? null;
       let dirty = Boolean(cache?.dirty);
+      const initial = archivePayload(cache?.payload ?? legacy);
+      const merge = window.QuokkaMerge;
+      let basis = cache?.basis ?? (dirty && revision !== null ? null : merge.index(dirty ? archivePayload(null) : initial));
+      let peers = cache?.peers ?? {};
+      const device = cache?.device || plannerId();
+      let conflicts = cache?.conflicts || [];
       let state = {
-        payload: archivePayload(cache?.payload ?? legacy),
-        status: !ownerId ? 'local' : dirty ? 'pending' : navigator.onLine ? 'connecting' : 'offline',
+        payload: initial, conflicts,
+        status: conflicts.length ? 'conflict' : !ownerId ? 'local' : dirty ? 'pending' : navigator.onLine ? 'connecting' : 'offline',
         cacheError: false,
         realtimeStatus: ownerId ? 'joining' : null,
         vaultEpoch: 0
@@ -1423,9 +1444,16 @@
         listeners.forEach(notify => notify());
       }
 
+      function cachedData(payload = state.payload) {
+        return { payload, revision, dirty, basis, device, peers, conflicts };
+      }
+      function replacePayload(payload, status) {
+        const changed = !sameArchiveValue(state.payload.encryptedSecretVault, payload.encryptedSecretVault);
+        change({ payload, conflicts, status, vaultEpoch: state.vaultEpoch + Number(changed) });
+      }
       function saveDraft() {
         try {
-          localStorage.setItem(key, JSON.stringify({ payload: state.payload, revision, dirty }));
+          localStorage.setItem(key, JSON.stringify(cachedData()));
           if (state.cacheError) change({ cacheError: false });
         } catch {
           if (!state.cacheError) change({ cacheError: true });
@@ -1442,15 +1470,14 @@
         if (ownerId && active && state.status !== 'conflict') change({ status: dirty ? 'pending' : 'offline' });
       }
 
-      async function sync(discardDraft = false) {
-        if (!active || !ownerId) return;
+      async function sync() {
+        if (!active || !ownerId || conflicts.length) return;
         if (!navigator.onLine) { disconnected(); return; }
         if (busy) {
           queued = true;
           return;
         }
         busy = true;
-        const atStart = state.payload;
         change({ status: dirty ? 'pending' : 'connecting' });
         try {
           const table = cloud.from('quokka_user_archives');
@@ -1459,21 +1486,18 @@
           if (error) throw error;
           if (!active) return;
           const remoteRevision = row?.revision ?? null;
-          if (remoteRevision !== revision) {
-            // An edit during a pending read is also a draft. Never overwrite it silently.
+          if (remoteRevision !== revision || !basis) {
             const remote = archivePayload(row?.payload);
-            // The previous write may have committed just before its response was lost.
-            if (dirty && !sameArchiveValue(state.payload, remote) && !(discardDraft && atStart === state.payload)) {
-              change({ status: 'conflict' });
-              return;
-            }
-            const localVault = state.payload.encryptedSecretVault;
-            const newVault = remote.encryptedSecretVault;
-            const vaultChanged = localVault?.ct !== newVault?.ct || localVault?.iv !== newVault?.iv;
+            // A legacy dirty cache lacks item hashes. Its matching revision identifies its ancestor.
+            const ancestor = !basis && remoteRevision === revision ? merge.index(remote) : basis;
+            const result = dirty ? merge.merge(ancestor, state.payload, remote) : { payload: remote, conflicts: [] };
             revision = remoteRevision;
-            dirty = false;
-            change({ payload: remote, vaultEpoch: state.vaultEpoch + Number(vaultChanged) });
+            basis = merge.index(remote);
+            conflicts = result.conflicts;
+            dirty = conflicts.length > 0 || !sameArchiveValue(result.payload, remote);
+            replacePayload(result.payload, conflicts.length ? 'conflict' : dirty ? 'pending' : 'synced');
             saveDraft();
+            if (conflicts.length) return;
           }
           // An empty account does not upload sample data until the user makes an edit.
           if (dirty) {
@@ -1486,11 +1510,12 @@
             const { data, error: writeError } = await write.select('revision').maybeSingle();
             if (!active) return;
             if (writeError?.code === '23505' || (!writeError && !data)) {
-              change({ status: 'conflict' });
+              queued = true; // Another writer won. Read its new revision and merge.
               return;
             }
             if (writeError) throw writeError;
             revision = data.revision;
+            basis = merge.index(sent);
             dirty = sent !== state.payload;
             saveDraft();
             if (dirty) queued = true;
@@ -1543,6 +1568,40 @@
           }];
         },
         sync,
+        resolve(conflict, useIncoming) {
+          if (!conflicts.includes(conflict)) return;
+          const payload = merge.choose(state.payload, conflict, useIncoming);
+          conflicts = conflicts.filter(c => c !== conflict);
+          dirty = true;
+          replacePayload(payload, conflicts.length ? 'conflict' : 'pending');
+          saveDraft();
+          if (!conflicts.length) schedule(0);
+        },
+        device,
+        peerSnapshot(otherDevice) {
+          if (!active || conflicts.length) throw Error('계정 동기화의 항목 충돌을 먼저 해결해 주세요.');
+          return { payload: state.payload, revision, basis, anchors: peers[otherDevice] || [] };
+        },
+        applyPeer(otherDevice, expected, payload, anchor, anchorRevision) {
+          if (!active || conflicts.length || merge.hash(state.payload) !== expected) {
+            throw Error('동기화 도중 기록이 바뀌었어요. 두 기기를 다시 연결해 최신 기록을 합쳐 주세요.');
+          }
+          const nextDirty = dirty || !sameArchiveValue(state.payload, payload);
+          const history = [{ id: anchor, basis: merge.index(payload), revision: anchorRevision },
+            ...(peers[otherDevice] || []).slice(0, 1)];
+          const nextPeers = { ...peers, [otherDevice]: history };
+          try {
+            localStorage.setItem(key, JSON.stringify({ ...cachedData(payload), dirty: nextDirty, peers: nextPeers }));
+          } catch {
+            change({ cacheError: true });
+            throw Error('기기 저장 공간이 부족해 동기화를 완료하지 못했어요.');
+          }
+          peers = nextPeers;
+          dirty = nextDirty;
+          replacePayload(payload, dirty ? 'pending' : state.status);
+          change({ cacheError: false });
+          schedule();
+        },
         start() {
           active = true;
           const refresh = () => {
@@ -1611,6 +1670,162 @@
       </button>;
     }
 
+    function ConflictList({ payload, conflicts, other, onChoose }) {
+      const local = useMemo(() => QuokkaMerge.records(payload), [payload]);
+      function describe(key, value) {
+        if (value === undefined) return '삭제됨';
+        if (value === '') return '빈 내용';
+        if (JSON.parse(key)[0] === 'encryptedSecretVault') return '암호화된 보관함 · ' + QuokkaMerge.hash(value).slice(0, 8);
+        if (typeof value === 'string') return value;
+        const labels = { title: '제목', name: '이름', text: '내용', question: '질문', answer: '답변',
+          completed: '완료', done: '완료', date: '날짜', assignedDate: '예정일', steps: '단계', color: '색상',
+          detail: '상세', summary: '요약', folderId: '폴더', quota: '목표' };
+        function format(item) {
+          if (item === true) return '예';
+          if (item === false) return '아니요';
+          if (typeof item === 'string' && item.startsWith('data:')) return '첨부 파일 · ' + QuokkaMerge.hash(item).slice(0, 8);
+          if (Array.isArray(item)) return item.map(format).join('\n');
+          if (item && typeof item === 'object') return Object.entries(item).filter(([k]) => k !== 'id')
+            .map(([k, v]) => (labels[k] || k) + ' · ' + format(v)).join('\n');
+          return String(item ?? '없음');
+        }
+        return format(value);
+      }
+      return <div className="space-y-3" aria-label="항목별 충돌 해결">
+        <p>두 곳에서 수정한 항목이에요. 항목마다 남길 내용을 선택해 주세요.</p>
+        {conflicts.map(c => {
+          const [field, id] = JSON.parse(c.key);
+          const value = QuokkaMerge.itemValue(payload, local, c.key);
+          const label = QuokkaMerge.names[field] + ' · ' + (value?.title || c.incoming?.title || value?.name || c.incoming?.name || id || '전체');
+          return <fieldset key={c.key} className="rounded-xl border p-2 min-w-0">
+            <legend className="px-1 font-bold">{label}</legend>
+            {[[false, '이 기기 내용', value], [true, other, c.incoming]].map(([incoming, name, v]) =>
+              <div key={name} className="py-2 space-y-1"><p className="font-semibold">{name}</p>
+                <pre className="whitespace-pre-wrap break-words text-xs max-h-36 overflow-auto">{describe(c.key, v)}</pre>
+                <button type="button" className="near-button" onClick={() => onChoose(c, incoming)}>{name} 선택</button>
+              </div>)}
+          </fieldset>;
+        })}
+      </div>;
+    }
+
+    function SignalQR({ signal }) {
+      const src = useMemo(() => {
+        try { const qr = QuokkaTools.qr(0, 'M'); qr.addData(signal); qr.make(); return qr.createDataURL(5, 20); }
+        catch { return ''; }
+      }, [signal]);
+      return src ? <img className="near-qr" src={src} alt="근처 기기 연결 QR" /> : <p>아래 연결 코드를 복사해 전달해 주세요.</p>;
+    }
+
+    function SignalInput({ label, submit }) {
+      const [text, setText] = useState('');
+      const [scan, setScan] = useState(false);
+      const [error, setError] = useState('');
+      const video = useRef(null);
+      const submitRef = useRef(submit);
+      submitRef.current = submit;
+      useEffect(() => {
+        if (!scan) return;
+        let active = true, stream, timer;
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        const read = () => {
+          if (!active) return;
+          const v = video.current;
+          if (v?.readyState >= 2 && v.videoWidth) {
+            canvas.width = Math.min(900, v.videoWidth);
+            canvas.height = Math.round(canvas.width * v.videoHeight / v.videoWidth);
+            ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
+            const frame = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const found = QuokkaTools.jsQR(frame.data, frame.width, frame.height, { inversionAttempts: 'dontInvert' });
+            if (found?.data.startsWith('QQ1.')) {
+              setScan(false); submitRef.current(found.data); return;
+            }
+          }
+          timer = setTimeout(read, 160);
+        };
+        (async () => {
+          try {
+            stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' },
+              width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+            if (!active) { stream.getTracks().forEach(t => t.stop()); return; }
+            video.current.srcObject = stream;
+            await video.current.play();
+            read();
+          } catch {
+            if (active) { setScan(false); setError('카메라 접근을 허용하거나 연결 코드를 붙여넣어 주세요.'); }
+          }
+        })();
+        return () => { active = false; clearTimeout(timer); stream?.getTracks().forEach(t => t.stop()); };
+      }, [scan]);
+      return <div className="space-y-2">
+        <button type="button" className="near-button" onClick={() => { setError(''); setScan(!scan); }}>
+          {scan ? '카메라 닫기' : label + ' QR 스캔'}</button>
+        {scan && <video ref={video} muted playsInline className="w-full rounded-xl" aria-label="QR 스캔 카메라" />}
+        {error && <p role="alert">{error}</p>}
+        <details><summary>연결 코드 직접 입력</summary>
+          <textarea className="near-input" aria-label={label + ' 코드'} value={text} onChange={e => setText(e.target.value)} />
+          <button type="button" className="near-button" disabled={!text.trim()} onClick={() => submit(text)}>{label} 코드 적용</button>
+        </details>
+      </div>;
+    }
+
+    function NearbyPanel({ user, store }) {
+      const [view, setView] = useState({ step: 'idle' });
+      const [copied, setCopied] = useState('');
+      const current = useRef(null);
+      useEffect(() => () => { current.current?.stop(); current.current = null; }, [store]);
+      const reset = () => { current.current?.stop(); current.current = null; setView({ step: 'idle' }); setCopied(''); };
+      function run(action) {
+        let s = current.current;
+        try {
+          if (!s) {
+            s = QuokkaNearby.session({ owner: user.id, store, normalize: archivePayload,
+              update: patch => { if (current.current === s) setView(prev => ({ ...prev, ...patch })); } });
+            current.current = s;
+          }
+          setView(prev => ({ ...prev, step: 'working', text: '연결을 준비하고 있어요…' }));
+          Promise.resolve(action(s)).catch(err => { if (current.current === s) s.fail(err); });
+        } catch (err) { setView({ step: 'error', error: err.message }); }
+      }
+      return <section className="bg-white border border-black/10 rounded-2xl p-3.5 space-y-2 text-xs" aria-label="근처 기기 동기화">
+        <h4 className="font-semibold">근처 기기 동기화</h4>
+        {view.step === 'idle' && <>
+          <p>같은 Wi-Fi에서 인터넷 없이 기록을 합칠 수 있어요. 같은 계정으로 두 기기의 이 화면을 열어 주세요.</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="near-button" onClick={() => run(s => s.host())}>연결 만들기</button>
+            <button type="button" className="near-button" onClick={() => setView({ step: 'join' })}>다른 기기에 참여</button>
+          </div></>}
+        {view.step === 'join' && <SignalInput label="요청" submit={code => run(s => s.join(code))} />}
+        {['offer','answer'].includes(view.step) && <>
+          <p>{view.step === 'offer' ? '참여 기기에서 ‘다른 기기에 참여’를 누르고 이 요청 QR을 스캔하세요. 이어서 아래 버튼으로 참여 기기의 응답 QR을 읽어 주세요.'
+            : '연결을 만든 기기에서 이 응답 QR을 스캔해 주세요.'}</p>
+          <SignalQR signal={view.signal} />
+          <details><summary>이 기기의 연결 코드 보기</summary>
+            <textarea className="near-input" readOnly aria-label="내 연결 코드" value={view.signal} onFocus={e => e.target.select()} />
+            <button type="button" className="near-button" onClick={async () => {
+              try { await navigator.clipboard.writeText(view.signal); setCopied('복사했어요.'); }
+              catch { setCopied('위 코드 전체를 선택해 복사해 주세요.'); }
+            }}>코드 복사</button> <span role="status">{copied}</span>
+          </details>
+          {view.step === 'offer' && <SignalInput label="응답" submit={code => run(s => s.answer(code))} />}
+        </>}
+        {view.step === 'confirm' && <>
+          <p>두 화면에 같은 번호가 보이면 각각 확인해 주세요.</p>
+          <strong className="block text-xl tracking-widest" aria-label="연결 확인 번호">{view.code}</strong>
+          <button type="button" className="near-button" disabled={view.confirmed} onClick={() => current.current?.confirm()}>
+            {view.confirmed ? '상대 기기 확인 대기 중' : '번호가 같아요'}</button>
+        </>}
+        {view.step === 'choices' && <ConflictList {...view.result} other="근처 기기 내용"
+          onChoose={(c, v) => current.current?.choose(c, v)} />}
+        {view.step === 'working' && <p role="status">{view.text}</p>}
+        {view.step === 'error' && <p role="alert">{view.error}</p>}
+        {view.step === 'done' && <p role="status">두 기기에 합친 기록을 저장했어요.</p>}
+        {view.step !== 'idle' && <button type="button" className="underline" onClick={reset}>
+          {['done','error'].includes(view.step) ? '다시 연결' : '연결 취소'}</button>}
+      </section>;
+    }
+
     function CloudAccount({ user, store, status, realtimeStatus }) {
       const [email, setEmail] = useState('');
       const [password, setPassword] = useState('');
@@ -1661,10 +1876,8 @@
             {message && <p role="alert">{message}</p>}
           </form>
           {status === 'setup_needed' && <p>프로젝트 관리자가 SQL Editor에서 계정용 마이그레이션을 적용한 뒤 다시 동기화해 주세요.</p>}
-          {status === 'conflict' && <div className="space-y-1">
-            <p>이 기기의 편집본을 보관하려면 아래에서 JSON 백업을 저장하세요. 서버 기록을 선택하면 이 기기의 편집본을 교체합니다.</p>
-            <button type="button" className="underline" onClick={() => store.sync(true)}>서버 기록으로 이 기기 교체</button>
-          </div>}
+          {status === 'conflict' && <ConflictList payload={store.getSnapshot().payload}
+            conflicts={store.getSnapshot().conflicts} other="계정에 저장된 내용" onChoose={store.resolve} />}
         </div>
       );
     }
@@ -2997,7 +3210,7 @@
           setSelectedTimelineId(editingTimelineId);
         } else {
           const created = {
-            id: `tl-${Date.now()}`,
+            id: `tl-${plannerId()}`,
             year: yearStr,
             date: tlDateInput,
             title: tlTitleInput.trim(),
@@ -3177,7 +3390,7 @@
       };
 
       const addQuest = (title, quota, folderId, assignedDate) => {
-        const created = { id: `q-${Date.now()}`, folderId, title, quota, completed: false, assignedDate };
+        const created = { id: `q-${plannerId()}`, folderId, title, quota, completed: false, assignedDate };
         setQuests((prev) => [created, ...prev]);
         setAddedItem('quest-item-' + created.id);
       };
@@ -3339,7 +3552,7 @@
         e.preventDefault();
         if (!noteTitleInput.trim() && !noteBodyInput.trim() && !notePhotoInput) return;
         const created = {
-          id: `hnote-${Date.now()}`,
+          id: `hnote-${plannerId()}`,
           dateKey: todayKey,
           title: noteTitleInput.trim() || '제목 없는 메모',
           body: noteBodyInput.trim(),
@@ -3408,7 +3621,7 @@
         e.preventDefault();
         if (!quokkaAnswerInput.trim()) return;
         const created = {
-          id: `qna-${Date.now()}`,
+          id: `qna-${plannerId()}`,
           dateKey: todayKey,
           question: todayQuokkaQuestion,
           answer: quokkaAnswerInput.trim()
@@ -3560,7 +3773,7 @@
         e.preventDefault();
         if (!newFolderName.trim()) return;
         const created = {
-          id: `folder-${Date.now()}`,
+          id: `folder-${plannerId()}`,
           name: newFolderName.trim(),
           color: newFolderColor
         };
@@ -3599,7 +3812,7 @@
         e.preventDefault();
         if (!activeDateModalKey || !newNoteText.trim()) return;
         const item = {
-          id: `note-${Date.now()}`,
+          id: `note-${plannerId()}`,
           text: newNoteText.trim(),
           type: newNoteType,
           done: false
@@ -5346,6 +5559,7 @@
                   기기 기록과 로그인한 계정의 기록은 따로 보관됩니다.
                 </p>
                 <CloudAccount user={user} store={store} status={cloudSyncStatus} realtimeStatus={archive.realtimeStatus} />
+                {user && (!lock.enabled || lock.unlocked) && <NearbyPanel key={user.id} user={user} store={store} />}
                 <DeviceLockSettings lock={lock} />
                 {archive.cacheError && <p role="alert" className="text-xs text-red-700">
                   브라우저에 저장하지 못했어요. 창을 닫기 전에 JSON 백업을 저장해 주세요.
