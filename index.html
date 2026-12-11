@@ -7,11 +7,7 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' rx='28' fill='%23B9D1DF'/%3E%3Cpath d='M33 44c-6-10-4-23 5-25 8-2 14 5 17 9 6-1 12-1 18 0 3-6 10-10 18-7 7 3 7 16 2 24 6 9 6 21 1 30 5 11 9 23 11 33H24c2-11 7-23 13-33-5-8-5-20 0-31z' fill='%23B3896A'/%3E%3Ccircle cx='50' cy='52' r='3.2' fill='%231C1512'/%3E%3Ccircle cx='69' cy='50' r='3.2' fill='%231C1512'/%3E%3Cellipse cx='60' cy='63' rx='7.5' ry='6.5' fill='%231C1512'/%3E%3C/svg%3E" />
   <link rel="apple-touch-icon" sizes="180x180" type="image/png" href="./apple-touch-icon.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
-  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.95.3/dist/umd/supabase.js"></script>
-  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="./quokka-runtime-d4a4566a7d8f.js"></script>
   <style>
     @font-face {
       font-family: 'Gmarket Sans';
@@ -1210,7 +1206,8 @@
 
     const SUPABASE_URL = 'https://vmhuxamfxqktsdagfmjq.supabase.co';
     const SUPABASE_API_KEY = 'sb_publishable_QYoG7eOHUhvyBwwnJSZGdQ_a6Uop1V0';
-    const cloud = window.supabase?.createClient(SUPABASE_URL, SUPABASE_API_KEY);
+    const AUTH_STORAGE_KEY = 'sb-' + new URL(SUPABASE_URL).hostname.split('.')[0] + '-auth-token';
+    const cloud = window.supabase?.createClient(SUPABASE_URL, SUPABASE_API_KEY, { auth: { storageKey: AUTH_STORAGE_KEY } });
 
     // Web Crypto API 기반 비밀 보관함 SHA-256 검증 + AES-GCM 양방향 암호화 유틸리티
     const SECRET_VAULT_SALT = 'quokka-secret-vault-salt-v1';
@@ -1344,6 +1341,62 @@
       };
     }
 
+    // Display the last authenticated account's draft even if token refresh needs a connection.
+    // Only the Supabase client sends credentials and the server still enforces owner_id policies.
+    function cachedPlannerUser() {
+      const session = readStored(AUTH_STORAGE_KEY);
+      if (!session?.access_token || !session.refresh_token || !session.user?.id) return null;
+      return { id: session.user.id, email: session.user.email };
+    }
+
+    let offlineAvailability = 'preparing';
+    const offlineListeners = new Set();
+    function setOfflineAvailability(status) {
+      offlineAvailability = status;
+      offlineListeners.forEach(notify => notify());
+    }
+    function subscribeOffline(notify) {
+      offlineListeners.add(notify);
+      return () => offlineListeners.delete(notify);
+    }
+    async function prepareOffline() {
+      if (!navigator.serviceWorker || !window.isSecureContext || !/^https?:$/.test(location.protocol)) {
+        setOfflineAvailability('unsupported');
+        return;
+      }
+      setOfflineAvailability('preparing');
+      try {
+        const registration = await navigator.serviceWorker.register('./offline-sw.js', { updateViaCache: 'none' });
+        if (registration.active) { setOfflineAvailability('ready'); return; }
+        const worker = registration.installing || registration.waiting;
+        if (!worker) { setOfflineAvailability('failed'); return; }
+        const check = () => {
+          if (['installed', 'activating', 'activated'].includes(worker.state)) setOfflineAvailability('ready');
+          if (worker.state === 'redundant') setOfflineAvailability('failed');
+        };
+        worker.addEventListener('statechange', check);
+        check();
+      } catch {
+        setOfflineAvailability(navigator.serviceWorker.controller ? 'ready' : 'failed');
+      }
+    }
+    function OfflineAvailability() {
+      const status = React.useSyncExternalStore(subscribeOffline, () => offlineAvailability);
+      if (status === 'unsupported') return <p>오프라인 사용은 HTTPS 주소로 연 브라우저에서 지원돼요.</p>;
+      if (status === 'failed') return <p>오프라인 준비를 마치지 못했어요.{' '}
+        <button type="button" className="underline" onClick={prepareOffline}>다시 준비</button></p>;
+      return <p role="status">{status === 'ready' ? '오프라인 사용 준비 완료' : '오프라인 사용 준비 중…'}</p>;
+    }
+
+    // JSONB can reorder object keys; array order is meaningful to the planner.
+    function sameArchiveValue(a, b) {
+      if (a === b) return true;
+      if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false;
+      const keys = Object.keys(a);
+      return keys.length === Object.keys(b).length &&
+        keys.every(key => Object.hasOwn(b, key) && sameArchiveValue(a[key], b[key]));
+    }
+
     // Each account has its own offline draft and remembers the last server revision it saw.
     function createArchiveStore(ownerId) {
       const key = LOCAL_STORAGE_KEY + (ownerId ? ':user:' + ownerId : ':guest');
@@ -1353,7 +1406,7 @@
       let dirty = Boolean(cache?.dirty);
       let state = {
         payload: archivePayload(cache?.payload ?? legacy),
-        status: ownerId ? 'connecting' : 'local',
+        status: !ownerId ? 'local' : dirty ? 'pending' : navigator.onLine ? 'connecting' : 'offline',
         cacheError: false,
         realtimeStatus: ownerId ? 'joining' : null,
         vaultEpoch: 0
@@ -1363,6 +1416,7 @@
       let busy = false;
       let queued = false;
       let timer;
+      let retryDelay = 2000;
 
       function change(patch) {
         state = { ...state, ...patch };
@@ -1378,20 +1432,26 @@
         }
       }
 
-      function schedule() {
+      function schedule(delay = 400) {
         clearTimeout(timer);
-        if (ownerId && active) timer = setTimeout(() => sync(), 400);
+        if (ownerId && active && navigator.onLine) timer = setTimeout(() => sync(), delay);
+      }
+
+      function disconnected() {
+        clearTimeout(timer);
+        if (ownerId && active && state.status !== 'conflict') change({ status: dirty ? 'pending' : 'offline' });
       }
 
       async function sync(discardDraft = false) {
         if (!active || !ownerId) return;
+        if (!navigator.onLine) { disconnected(); return; }
         if (busy) {
           queued = true;
           return;
         }
         busy = true;
         const atStart = state.payload;
-        change({ status: 'connecting' });
+        change({ status: dirty ? 'pending' : 'connecting' });
         try {
           const table = cloud.from('quokka_user_archives');
           const { data: row, error } = await table.select('revision,payload')
@@ -1401,11 +1461,12 @@
           const remoteRevision = row?.revision ?? null;
           if (remoteRevision !== revision) {
             // An edit during a pending read is also a draft. Never overwrite it silently.
-            if (dirty && !(discardDraft && atStart === state.payload)) {
+            const remote = archivePayload(row?.payload);
+            // The previous write may have committed just before its response was lost.
+            if (dirty && !sameArchiveValue(state.payload, remote) && !(discardDraft && atStart === state.payload)) {
               change({ status: 'conflict' });
               return;
             }
-            const remote = archivePayload(row?.payload);
             const localVault = state.payload.encryptedSecretVault;
             const newVault = remote.encryptedSecretVault;
             const vaultChanged = localVault?.ct !== newVault?.ct || localVault?.iv !== newVault?.iv;
@@ -1434,12 +1495,21 @@
             saveDraft();
             if (dirty) queued = true;
           }
+          retryDelay = 2000;
           change({ status: dirty ? 'connecting' : 'synced' });
         } catch (err) {
           if (active) {
             const missing = ['PGRST205', '42P01'].includes(err?.code);
             const denied = ['42501', 'PGRST301', 'PGRST303'].includes(err?.code);
-            change({ status: missing ? 'setup_needed' : denied ? 'denied' : 'offline' });
+            if (missing || denied) change({ status: missing ? 'setup_needed' : 'denied' });
+            else {
+              disconnected();
+              // Wi-Fi can stay connected while the route to the server is down.
+              if (navigator.onLine && document.visibilityState === 'visible') {
+                schedule(retryDelay);
+                retryDelay = Math.min(retryDelay * 2, 60000);
+              }
+            }
           }
         } finally {
           busy = false;
@@ -1466,7 +1536,7 @@
             dirty = true;
             change({
               payload: { ...state.payload, [name]: value },
-              status: ownerId && state.status !== 'conflict' ? 'connecting' : state.status
+              status: ownerId && state.status !== 'conflict' ? 'pending' : state.status
             });
             saveDraft();
             if (state.status !== 'conflict') schedule();
@@ -1506,12 +1576,16 @@
           }
           sync();
           window.addEventListener('online', refresh);
+          window.addEventListener('offline', disconnected);
+          window.addEventListener('pageshow', refresh);
           document.addEventListener('visibilitychange', refresh);
           return () => {
             active = false;
             clearTimeout(timer);
             if (channel) cloud.removeChannel(channel);
             window.removeEventListener('online', refresh);
+            window.removeEventListener('offline', disconnected);
+            window.removeEventListener('pageshow', refresh);
             document.removeEventListener('visibilitychange', refresh);
           };
         }
@@ -1524,7 +1598,8 @@
       connecting: '동기화 중',
       setup_needed: 'DB 설정 필요',
       conflict: '다른 기기의 변경사항과 충돌',
-      offline: '서버 연결 실패',
+      offline: '오프라인 · 기기 기록',
+      pending: '기기에 저장 · 동기화 대기',
       denied: '계정 접근 권한 확인 필요'
     };
 
@@ -1565,7 +1640,9 @@
             {user ? <SyncStatusButton status={status} label={SYNC_LABELS[status]}
               action="지금 동기화" onClick={() => store.sync()} /> : <span>{SYNC_LABELS[status]}</span>}
           </div>
-          {user && <p role="status">{realtimeStatus === 'connected' ? '실시간 연결됨'
+          <OfflineAvailability />
+          {status === 'pending' && <p>연결이 돌아오면 앱을 열어 둔 동안 자동으로 전송해요.</p>}
+          {user && status !== 'offline' && status !== 'pending' && <p role="status">{realtimeStatus === 'connected' ? '실시간 연결됨'
             : realtimeStatus === 'joining' ? '실시간 연결 중…' : '실시간 연결 대기 중 · 수동 동기화 가능'}</p>}
           <form onSubmit={authenticate} className="space-y-2">
             {user ? <p>{user.email}</p> : <>
@@ -1804,16 +1881,17 @@
     }
 
     function ArchiveSession() {
-      const [user, setUser] = useState(cloud ? undefined : null);
+      const [user, setUser] = useState(() => cachedPlannerUser() || (cloud && navigator.onLine ? undefined : null));
       const lock = useDeviceLock();
       const lastAccount = useRef(undefined);
       useEffect(() => {
         if (!cloud) return;
-        const { data } = cloud.auth.onAuthStateChange((_event, session) => {
-          const account = session?.user?.id ?? null;
+        const { data } = cloud.auth.onAuthStateChange((event, session) => {
+          const nextUser = session?.user ?? (event === 'INITIAL_SESSION' ? cachedPlannerUser() : null);
+          const account = nextUser?.id ?? null;
           if (lastAccount.current !== undefined && lastAccount.current !== account && unpackDeviceLock(readDeviceLock()).enabled) lock.close();
           lastAccount.current = account;
-          setUser(session?.user ?? null);
+          setUser(nextUser);
         });
         return () => data.subscription.unsubscribe();
       }, []);
@@ -6245,6 +6323,7 @@
     }
 
     const root = ReactDOM.createRoot(document.getElementById('root'));
+    prepareOffline();
     root.render(<ArchiveSession />);
   </script>
 </body>
